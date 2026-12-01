@@ -27,6 +27,7 @@ VIAJE = {
 }
 
 
+# Crea un pipeline pequeno que devuelve siempre una tarifa de 20 dolares.
 def modelo_de_prueba():
     viajes = agregar_features(pd.DataFrame([VIAJE, VIAJE]))
     modelo = Pipeline([("preparar", preparacion()), ("modelo", DummyRegressor(strategy="mean"))])
@@ -38,21 +39,23 @@ servicio.modelo = modelo_de_prueba()
 cliente = TestClient(servicio.app)
 
 
+# Verifica que la ruta de salud confirma que la API y su modelo estan disponibles.
 def test_salud():
     respuesta = cliente.get("/salud")
     assert respuesta.status_code == 200
     assert respuesta.json() == {"estado": "ok", "modelo_cargado": True}
 
 
+# Comprueba que un viaje valido recibe exactamente la tarifa del modelo de prueba.
 def test_predecir_devuelve_tarifa():
     respuesta = cliente.post("/predecir", json=VIAJE)
-    # TODO 3: comprueba que la respuesta tiene codigo 200 y que su JSON es
-    # exactamente la tarifa del modelo de prueba: {"tarifa_estimada": 20.0}.
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"tarifa_estimada": 20.0}
 
 
+# Confirma que FastAPI rechaza el viaje sin origen antes de ejecutar el modelo.
 def test_viaje_sin_zona_de_origen_se_rechaza():
     viaje = VIAJE.copy()
     viaje.pop("zona_origen")
     respuesta = cliente.post("/predecir", json=viaje)
-    # TODO 4: comprueba que el servicio rechaza el viaje con codigo 422, sin
-    # llegar al modelo.
+    assert respuesta.status_code == 422

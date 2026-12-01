@@ -16,17 +16,17 @@ A partir de la lectura previa:
 
 **Según el artículo, ¿qué pasos separan un modelo entrenado en un notebook de un modelo que otra aplicación puede usar?**
 
-_(tu respuesta)_
+Hay que guardar o exportar el modelo entrenado, trasladar a producción la misma preparación de datos y features, y envolverlo en un servicio con una interfaz de entrada y salida estable (por ejemplo, una API). Después se empaqueta con sus dependencias, se despliega en un entorno accesible y se comprueba con pruebas y monitoreo.
 
 **¿Para qué usa el artículo un contenedor, si el servicio ya corre en la máquina de quien lo escribió?**
 
-_(tu respuesta)_
+El contenedor empaqueta el servicio con sus dependencias y configuración para que se ejecute de forma consistente en otra máquina. Que funcione en el equipo del autor no garantiza que allí estén las mismas versiones de Python y librerías; el contenedor reduce esas diferencias y facilita el despliegue.
 
 ## Pregunta de apertura
 
 La sesión pasada, la app leía las tarifas de una tabla calculada de noche. Cuando un pasajero escribe un destino que no estaba reservado, no hay ninguna fila que leer. ¿Qué tendría que existir para que la app le pregunte al modelo en ese momento, y qué le mandaría?
 
-_(tu respuesta)_
+Haría falta un servicio de predicción en línea, accesible mediante una API. La app mandaría los datos disponibles del viaje (fecha y hora, origen, destino, distancia, pasajeros y método de pago); el servicio calcularía las features derivadas con la misma preparación del entrenamiento y devolvería la tarifa estimada.
 
 ## Ejercicio 1: la tarifa, como servicio
 
@@ -48,27 +48,31 @@ curl -X POST localhost:8000/predecir -H "Content-Type: application/json" -d '{"f
 
 **Respuesta 1 (antes de los TODO):** sin resolver, `/salud` dice que el modelo está cargado, `/predecir` responde 200 y `pytest` dice `3 passed`. ¿Qué de esa salida debería preocuparte?
 
-_(tu respuesta)_
+Un estado 200 solo confirma que hubo una respuesta, no que la tarifa sea una predicción correcta. Si el endpoint devuelve un valor fijo o las pruebas no tienen aserciones, pytest puede aprobar sin comprobar el contrato ni el cálculo real; `/salud` tampoco valida la calidad del modelo.
 
 **Respuesta 2 (TODO 1):** con el esquema completo, ¿qué esperas que responda el servicio a un viaje sin `distancia_km`? ¿Y a uno sin `zona_origen`?
 
-_(tu respuesta)_
+Sin `distancia_km`, el esquema permite `None` y el pipeline imputa el valor faltante. Sin `zona_origen`, FastAPI/Pydantic rechaza la petición con HTTP 422 porque es un campo obligatorio.
 
 **Respuesta 3 (TODO 2):** el modelo se entrenó con `hora_sin`, `hora_cos` y `es_hora_pico`, pero la app manda solo la fecha y hora. ¿Qué pasaría si el servicio calculara `es_hora_pico` con otras horas que las del entrenamiento?
 
-_(tu respuesta)_
+Habría una diferencia entre entrenamiento y servicio (training-serving skew): el modelo recibiría una feature con otro significado y podría producir tarifas erróneas aunque la petición y la respuesta fueran válidas. Hay que reutilizar la misma función de features.
 
 **Respuesta 4 (TODO 3 y 4):** el código 422 del viaje sin zona de origen, ¿lo produce tu código o FastAPI? ¿La petición llega al modelo?
 
-_(tu respuesta)_
+Lo produce FastAPI al validar el cuerpo con el esquema Pydantic, antes de ejecutar la función del endpoint. Por tanto, la petición no llega al modelo.
 
 **Respuesta 5 (TODO 5):** construye y corre la imagen con el `CMD` sin resolver (`docker build -t servicio-tarifa .` y `docker run -p 8000:8000 servicio-tarifa`). El log dice que uvicorn está corriendo, pero `curl localhost:8000/salud` falla. ¿Por qué?
 
-_(tu respuesta)_
+Sin `--host 0.0.0.0`, Uvicorn escucha en la interfaz de loopback del contenedor. El mapeo de puertos no puede acceder a esa interfaz desde el host. El comando debe incluir `--host 0.0.0.0`. El Dockerfile de este ejercicio ya tiene ese ajuste.
 
 **Lo que respondió el servicio:**
 
-_(anota la tarifa del viaje de Midtown al aeropuerto, y la respuesta completa al viaje sin zona de origen)_
+El viaje de Midtown a JFK Airport dio `{"tarifa_estimada": 70.39}`. Sin zona de origen, el servicio devolvió HTTP 422 y este cuerpo:
+
+```json
+{"detail":[{"type":"missing","loc":["body","zona_origen"],"msg":"Field required","input":{"fecha_hora_inicio":"2026-11-05 08:30","zona_destino":"JFK Airport","distancia_km":26.4,"pasajeros":2,"metodo_pago":"tarjeta"}}]}
+```
 
 ## Durante el ConcepTest
 
@@ -90,19 +94,19 @@ Solo o en pareja. Carpeta: [`starter/ejercicio2/`](./starter/ejercicio2/). La se
 
 **Respuesta 1:** levanta el servicio y evalúa dos pagos: uno de madrugada, por app, con tarjeta nueva, dos intentos fallidos y ningún viaje previo; otro de la tarde, con tarjeta conocida y 22 viajes previos. ¿Qué probabilidad y qué decisión recibió cada uno?
 
-_(tu respuesta)_
+El pago de madrugada recibió probabilidad `0.9996` y `revisar: true`. El pago de la tarde recibió `0.0159` y `revisar: false`.
 
 **Respuesta 2:** el servicio devuelve la decisión (`revisar`) además de la probabilidad. ¿Qué gana la app con eso? ¿Qué tendría que cambiar si la empresa decide mañana que el umbral es 0.20?
 
-_(tu respuesta)_
+La app recibe directamente la decisión operativa y no necesita duplicar la regla del umbral. Si el umbral cambia a `0.20`, se cambia `UMBRAL` y se vuelve a desplegar el servicio; la probabilidad del modelo no cambia, pero sí pueden cambiar los valores de `revisar`.
 
 **Respuesta 3:** el mismo pago, evaluado por este servicio y por el lote de la sesión pasada, ¿da la misma probabilidad? ¿Qué tiene que ser igual en los dos para que así sea?
 
-_(tu respuesta)_
+Debe dar la misma probabilidad si ambos cargan el mismo artefacto de modelo y aplican las mismas features, transformaciones, valores de entrada y versiones del modelo. Si cambian el modelo o la preparación, las probabilidades pueden diferir aunque el pago parezca el mismo.
 
 **Si terminas antes:** manda a `/evaluar_pago` un pago con `"monto": "cuarenta"`. ¿Qué responde el servicio, y qué línea de `servicio_fraude.py` produce esa respuesta?
 
-_(tu respuesta)_
+Responde HTTP 422 con un error de validación que indica que `monto` no puede convertirse en número. Lo produce la validación del campo `monto: float` del esquema `Pago`, antes de entrar a `evaluar_pago`.
 
 ## Ejercicio 3: el servicio de tu proyecto
 
@@ -126,11 +130,20 @@ En `proyecto/README.md`, agrega la sección **Cómo correr el servicio**: cómo 
 
 **¿Qué datos recibe tu servicio, y cuáles de tus features calcula él mismo? ¿Cómo sabes que las calcula igual que en el entrenamiento?**
 
-_(tu respuesta)_
+La petición recibe `DATE`, `STORE_ID` y `CAT_ID`. El servicio calcula `YEAR`, `D_NUM`, `tienda_categoria`, `es_fin_de_semana`, `dia_sin` y `dia_cos` con `crear_features_prediccion` de `modelado/pipeline_proyecto.py`. La regla de `D_NUM` se verificó contra las 100.000 filas iniciales de los datos: es la cantidad de días desde `2011-01-28`; las features de calendario y la composición tienda-categoría siguen las fórmulas de la Semana 9. La API importa esa función y las pruebas comprueban su esquema y la respuesta.
 
 **Pega una petición a tu servicio corriendo en el contenedor, y su respuesta:**
 
-_(tu respuesta)_
+```bash
+curl -X POST http://localhost:8000/predecir \
+  -H "Content-Type: application/json" \
+  -d '{"DATE":"2016-04-04","STORE_ID":"CA_1","CAT_ID":"FOODS"}'
+```
+
+```json
+{"unidades_estimadas": 0.0}
+```
+
 
 ## Antes de la próxima sesión
 
@@ -138,4 +151,4 @@ _(tu respuesta)_
 
 Tu servicio carga `modelo.joblib`, el archivo que exportaste hoy. Si la semana que viene reentrenas y vuelves a exportar, el archivo se reemplaza. Si mañana un usuario reclama por una predicción de hoy, ¿cómo sabrías qué modelo la produjo? ¿Y cómo volverías al modelo anterior si el nuevo resulta peor?
 
-_(tu respuesta)_
+No sobrescribiría la única copia: guardaría cada artefacto como una versión inmutable, identificada con su `run_id` o versión, junto con fecha, código, datos/features y parámetros del modelo. Cada predicción debería registrar al menos el identificador de modelo usado y la hora, para poder rastrear el resultado hasta su artefacto y su corrida. Para revertir, volvería a desplegar la versión anterior registrada en MLflow (o la marcaría otra vez como versión de producción), verificando antes su contrato y métricas.

@@ -27,25 +27,34 @@ app = FastAPI(title="Evaluacion de pagos")
 
 class Pago(BaseModel):
     """Lo que la app sabe de un pago en el momento de cobrarlo."""
-    # TODO 1: declara cada dato del pago con su tipo (la fecha, como
-    # datetime); todos son obligatorios.
+    # Todos los datos son obligatorios; la fecha debe poder convertirse a datetime.
+    fecha_hora: datetime
     metodo: str
     monto: float
+    distancia_km: float
+    tarjeta_nueva: int
+    intentos_fallidos: int
+    viajes_previos: int
 
 
 @app.get("/salud")
+# Informa si la API esta activa y si encontro el modelo al iniciar.
 def salud():
     return {"estado": "ok", "modelo_cargado": modelo is not None}
 
 
 @app.post("/evaluar_pago")
+# Calcula el riesgo de fraude y decide si el pago debe revisarse.
 def evaluar_pago(pago: Pago):
-    # TODO 2: la probabilidad de fraude del pago (la columna de la clase 1),
-    # sobre el pago ya preparado, como numero de Python (float).
-    probabilidad = 0.0
+    # Prepara el pago y extrae la probabilidad de la clase de fraude.
+    datos_pago = pd.DataFrame([pago.model_dump()])
+    datos_preparados = agregar_features(datos_pago)
+    probabilidad = float(
+        modelo.predict_proba(columnas(datos_preparados))[0][1]
+    )
 
     # Decide si el pago va a revision: revisar vale True cuando la
     # probabilidad alcanza UMBRAL.
-    revisar = False
+    revisar = probabilidad >= UMBRAL
 
     return {"probabilidad_fraude": round(probabilidad, 4), "revisar": revisar}

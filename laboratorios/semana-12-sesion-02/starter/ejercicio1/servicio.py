@@ -33,24 +33,29 @@ app = FastAPI(title="Tarifa estimada de taxis")
 
 class Viaje(BaseModel):
     """Lo que la app sabe de un viaje antes de que empiece."""
-    # TODO 1: declara cada dato que manda la app, con su tipo. La fecha (como
-    # datetime, para que una fecha mal escrita se rechace) y las zonas son
-    # obligatorias; distancia_km, pasajeros y metodo_pago pueden llegar
-    # vacios (la preparacion los imputa), con valor por defecto None.
+    # La fecha y las zonas son obligatorias; los datos que la preparacion
+    # puede imputar aceptan None.
     zona_origen: str
     zona_destino: str
-
+    fecha_hora_inicio: datetime
+    distancia_km: float | None = None
+    pasajeros: float | None = None
+    metodo_pago: str | None = None
 
 @app.get("/salud")
+# Informa si la API esta activa y si encontro el modelo al iniciar.
 def salud():
     return {"estado": "ok", "modelo_cargado": modelo is not None}
 
 
 @app.post("/predecir")
+# Prepara un viaje nuevo con las features de entrenamiento y estima su tarifa.
 def predecir(viaje: Viaje):
-    # TODO 2: convierte el viaje en un DataFrame de una fila
-    # (viaje.model_dump() lo da como diccionario), agrega las features y
-    # estima la tarifa con el modelo.
-    tarifa = 0.0
+    # Convierte el viaje en una fila, calcula sus features y estima la tarifa.
+    datos_viaje = pd.DataFrame([viaje.model_dump()])
+    datos_preparados = agregar_features(datos_viaje)
+    tarifa_estimada = modelo.predict(
+        datos_preparados[NUMERICAS + YA_LISTAS + CATEGORICAS]
+    )[0]
 
-    return {"tarifa_estimada": round(float(tarifa), 2)}
+    return {"tarifa_estimada": round(float(tarifa_estimada), 2)}
