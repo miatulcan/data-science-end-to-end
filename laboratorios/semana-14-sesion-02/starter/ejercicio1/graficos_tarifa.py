@@ -21,12 +21,14 @@ viajes = pd.read_csv("tarifas_noviembre.csv")
 viajes["semana"] = pd.to_datetime(viajes["fecha_hora_inicio"]).dt.to_period("W").dt.start_time.dt.strftime("%d/%m")
 viajes["error"] = (viajes["tarifa_cobrada"] - viajes["tarifa_estimada"]).abs()
 viajes["diferencia"] = viajes["tarifa_cobrada"] - viajes["tarifa_estimada"]
+viajes["pago_supera_20"] = viajes["tarifa_cobrada"] > 1.2 * viajes["tarifa_estimada"]
 
-# TODO 1: el resumen por semana: "viajes" (cuantos), "mae" (promedio de
-# error), "pagan_20_mas" (fraccion de viajes en que la tarifa cobrada
-# supera en mas de 20% a la estimada) y "diferencia" (promedio de
-# diferencia, en dolares). Redondea a 3 decimales.
-resumen = pd.DataFrame(columns=["viajes", "mae", "pagan_20_mas", "diferencia"])
+resumen = viajes.groupby("semana").agg(
+    viajes=("error", "size"),
+    mae=("error", "mean"),
+    pagan_20_mas=("pago_supera_20", "mean"),
+    diferencia=("diferencia", "mean"),
+).round(3)
 print(resumen.to_string())
 
 # El grafico tecnico: el MAE por semana, separado por tipo de tarifa, con
@@ -34,18 +36,33 @@ print(resumen.to_string())
 por_tipo = viajes.groupby(["semana", "es_tarifa_fija"])["error"].mean().unstack()
 por_tipo.columns = ["Taximetro", "Tarifa fija"]
 figura, eje = plt.subplots(figsize=(7, 4))
-# TODO 2: barras agrupadas con por_tipo.plot(kind="bar", ax=eje), una linea
-# horizontal en MAE_PRUEBA (eje.axhline, punteada, con label), la
-# leyenda, y titulo y ejes que digan que se mide y en que unidad.
+por_tipo.plot(kind="bar", ax=eje)
+eje.axhline(
+    MAE_PRUEBA,
+    linestyle="--",
+    color="black",
+    label=f"MAE de prueba ({MAE_PRUEBA:.2f} dólares)",
+)
+eje.legend(title="Tipo de tarifa")
+eje.set_title("Error absoluto medio por semana y tipo de tarifa")
+eje.set_xlabel("Semana de noviembre")
+eje.set_ylabel("MAE (dólares)")
 figura.tight_layout()
 figura.savefig("grafico_tecnico.png", dpi=150)
 
 # El grafico ejecutivo: una sola serie, con el mensaje en el titulo.
 figura, eje = plt.subplots(figsize=(7, 4))
-# TODO 3: una barra por semana con el porcentaje de pasajeros que pagaron mas
-# de 20% sobre lo estimado (resumen["pagan_20_mas"] * 100), las dos
-# ultimas semanas de otro color, el valor encima de cada barra, y un
-# titulo que diga la conclusion, no la metrica.
+colores = ["#4c78a8"] * len(resumen)
+colores[-2:] = ["#f58518", "#e45756"]
+barras = eje.bar(
+    resumen.index,
+    resumen["pagan_20_mas"] * 100,
+    color=colores,
+)
+eje.bar_label(barras, fmt="%.1f%%", padding=3)
+eje.set_title("Casi la mitad de los viajes superó la tarifa estimada")
+eje.set_xlabel("Semana de noviembre")
+eje.set_ylabel("Viajes que pagaron >20% extra (%)")
 figura.tight_layout()
 figura.savefig("grafico_ejecutivo.png", dpi=150)
 print("Graficos guardados: grafico_tecnico.png y grafico_ejecutivo.png")

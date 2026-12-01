@@ -16,19 +16,19 @@ A partir de la lectura previa:
 
 **Según el artículo, ¿qué hay que saber de la audiencia antes de preparar la presentación? ¿Qué recomienda hacer con la jerga técnica?**
 
-_(tu respuesta)_
+Hay que conocer quiénes escuchan, qué saben, qué necesitan decidir y qué les importa. Ajustaría el detalle y el orden a esas necesidades; evitaría la jerga o la explicaría en lenguaje claro cuando sea necesaria.
 
 **¿Qué lugar le da el artículo a las limitaciones y a la incertidumbre de los resultados?**
 
-_(tu respuesta)_
+Hay que presentarlas de forma explícita, junto con los supuestos, el alcance de los datos y la incertidumbre. Así la audiencia puede interpretar el resultado sin confundir una estimación con una garantía ni una asociación con una causa.
 
 ## Pregunta de apertura
 
 ¿Qué cambia entre explicarle tu proyecto a otro científico de datos y a quien paga la factura? Escribe la primera oración que le dirías a cada uno.
 
-_(la primera oración para un científico de datos)_
+Al equipo de datos: «En 1,156 viajes de noviembre, el MAE semanal de la tarifa pasó de `1.179` a `4.304` dólares, y separaré el resultado por tipo de tarifa para investigar la causa».
 
-_(la primera oración para quien paga)_
+A quien paga: «En las últimas dos semanas, casi uno de cada dos viajes costó más de 20% por encima de la tarifa estimada».
 
 ## Ejercicio 1: noviembre, para dos audiencias
 
@@ -40,25 +40,33 @@ python graficos_tarifa.py
 
 **Respuesta 1 (TODO 1):** el MAE pasó de 1.18 a 4.29. Antes de calcularlo: ¿qué número de la tabla le dirías a la gerente de operaciones, que nunca oyó hablar del MAE?
 
-_(tu respuesta)_
+Antes del cálculo, le diría que aproximadamente 47 de cada 100 pasajeros de las últimas semanas pagaron más de 20% sobre lo estimado, una proporción más fácil de interpretar que el MAE. Los resultados fueron `47.1%` la semana del 16 y `46.4%` la del 23, frente a `2.7%` y `6.0%` en las dos primeras.
 
 **Respuesta 2 (TODO 2 y 3):** los dos gráficos usan los mismos viajes. Haz una lista de todo lo que cambia entre uno y otro: la métrica, el título, la cantidad de series, los colores.
 
-_(tu respuesta)_
+El técnico muestra el MAE semanal, separado entre taxímetro y tarifa fija, con una línea de referencia de `1.17` dólares; tiene dos series y un eje en dólares. El ejecutivo muestra una sola serie: el porcentaje que pagó más de 20% sobre lo estimado; resalta las dos últimas semanas, pone los valores sobre las barras y usa un título con la conclusión, no el nombre de la métrica.
 
 **Respuesta 3:** escribe las dos diapositivas. Cada una tiene un título que es una oración completa, el gráfico y como máximo cuatro líneas.
 
 **Diapositiva técnica** (para el equipo de datos):
 
-_(título)_
+El error de las tarifas se disparó en la segunda mitad de noviembre.
 
-_(hasta cuatro líneas: qué se midió, cómo, qué se concluye, qué limitación tiene)_
+Se evaluaron 1,156 viajes y se calculó MAE semanal por tipo de tarifa.<br>
+El MAE total pasó de `1.179` y `1.340` a `4.292` y `4.304` dólares; la referencia de prueba fue `1.17`.<br>
+La separación por taxímetro y tarifa fija permite investigar qué segmentos cambiaron.<br>
+El resumen no demuestra la causa ni mide viajes perdidos.
 
 **Diapositiva ejecutiva** (para la gerente de operaciones):
 
-_(título)_
+En la segunda mitad de noviembre, casi la mitad de los viajes superó en 20% la tarifa estimada.
 
-_(hasta cuatro líneas: qué pasó, qué cuesta, qué recomiendan, qué necesitan de ella)_
+La proporción subió de `2.7–6.0%` al inicio del mes a `47.1%` y `46.4%`.<br>
+En esas dos semanas, el cobro promedio fue aproximadamente `$4.23` y `$4.19` mayor que la estimación.<br>
+Recomendamos revisar si cambiaron las reglas tarifarias antes de usar el pronóstico para informar precios.<br>
+Necesitamos que Operaciones confirme esos cambios y apruebe la validación del ajuste.
+
+Gráficos generados: [técnico](./starter/ejercicio1/grafico_tecnico.png) y [ejecutivo](./starter/ejercicio1/grafico_ejecutivo.png). En el técnico, taxímetro es azul, tarifa fija naranja y la referencia es una línea negra discontinua; en el ejecutivo, las primeras semanas son azules y las dos últimas se resaltan en naranja y rojo.
 
 ## Durante el ConcepTest
 
@@ -80,25 +88,25 @@ Solo o en pareja. Carpeta: [`starter/ejercicio2/`](./starter/ejercicio2/). El re
 
 **Respuesta 1:** ¿qué oración te dio el paso 4? ¿Qué le falta para que la gerente pueda decidir algo?
 
-_(tu respuesta)_
+La oración del paso 4 dice que la semana del 16 de noviembre el fraude no detectado y las revisiones costaron `$2,359`, `2.7` veces una semana normal. Para decidir, le faltan la recomendación, el supuesto de `$40` por fraude no detectado y la advertencia de que la semana del 23 aún no estaba madura.
 
 **Respuesta 2:** escribe el mensaje ejecutivo completo, en cinco oraciones como máximo: qué pasó, cuánto cuesta, qué recomiendan, qué necesitan y qué riesgo queda.
 
-_(tu mensaje)_
+En la semana del 16 de noviembre, el fraude no detectado y las revisiones costaron `$2,359`, frente a `$867` de una semana normal. El reporte contó `55` fraudes no detectados y estimó un costo `2.7` veces mayor. Recomendamos revisar los cambios del modelo y validar un ajuste con los casos confirmados antes de promoverlo. Necesitamos que Fraude y Operaciones aprueben esa revisión prioritaria. El cálculo usa costos supuestos y no incluye la semana del 23, que todavía no estaba madura.
 
 **Respuesta 3:** el costo de 40 dólares por fraude no detectado es una suposición de la Semana 11. ¿Dónde lo dirías, en el mensaje ejecutivo o en el técnico? ¿Qué pasa con tu recomendación si el costo real fuera la mitad?
 
-_(tu respuesta)_
+Lo diría en ambos: en el mensaje ejecutivo, junto al total, para que se entienda que es una estimación; en el técnico, explicaría cómo se aplicó. Si el fraude no detectado costara `$20` y no `$40`, la semana del 16 costaría `$1,259` (`55 × $20 + 53 × $3`), frente a `$507` normal: seguiría siendo unas `2.5` veces más cara. El costo incremental de cuatro semanas bajaría a `$3,008`, sin cambiar la necesidad de investigar.
 
 ## Ejercicio 3: los resultados de tu proyecto, dos veces
 
 Usa tu proyecto en [`psets/proyecto/`](../../psets/README.md). Esta vez no hay plantilla.
 
-### Entregable 1: `docs/resultados_tecnico.pdf`
+### Entregable 1: [`docs/resultados_tecnico.pdf`](../../psets/proyecto/docs/resultados_tecnico.pdf)
 
 Una diapositiva para otra persona del equipo de datos: el modelo y la línea base, la métrica de la Semana 11 con su esquema de validación, lo que mostró el monitoreo y las limitaciones, con los números.
 
-### Entregable 2: `docs/resultados_ejecutivo.pdf`
+### Entregable 2: [`docs/resultados_ejecutivo.pdf`](../../psets/proyecto/docs/resultados_ejecutivo.pdf)
 
 La misma diapositiva para quien decide si se usa el modelo: un título que dice la conclusión, el resultado en la unidad de quien decide (dinero, tiempo, casos), qué recomiendan, qué necesitan y qué no hace el modelo. Sin el nombre del algoritmo ni de la métrica.
 
@@ -106,11 +114,11 @@ Puedes armar las dos diapositivas en lo que prefieras (Google Slides, PowerPoint
 
 **¿Qué número de tu proyecto usaste en la versión ejecutiva que no aparece en la técnica? ¿De dónde salió?**
 
-_(tu respuesta)_
+La diapositiva ejecutiva usa un costo estimado de `$2.55 por fila`, expresado en dólares en vez del MAE técnico. Sale de la validación temporal de la Semana 11, suponiendo `$2` por cada unidad subestimada y `$0.50` por unidad sobreestimada. Son costos ilustrativos, no gastos observados ni una promesa de ahorro.
 
 **¿Qué limitación dejaste en las dos versiones, y cómo la dijiste en cada una?**
 
-_(tu respuesta)_
+En ambas versiones dejé claro que no está disponible el conjunto original de entrenamiento ni la verdad de ventas para reproducir la validación o confirmar el desempeño actual. La técnica lo detalla como limitación de datos y de reproducibilidad; la ejecutiva lo expresa como que todavía no se puede estimar el ahorro ni recomendar automatizar decisiones de inventario.
 
 ## Antes de la próxima sesión
 
@@ -118,4 +126,4 @@ _(tu respuesta)_
 
 Hoy escribiste "qué no hace el modelo" en una diapositiva. Ahora imagina que sí lo hace mal: ¿bajo qué condición apagarías el modelo de tu proyecto, y quién tendría que enterarse?
 
-_(tu respuesta)_
+Apagaría la recomendación automática si el MAE superara `2.0934` (1.5 veces la referencia `1.3956`) durante dos semanas maduras seguidas, o de inmediato ante errores de datos que hagan inseguro el pronóstico. Volvería a la planificación manual mientras se investiga y valida una alternativa. Avisaría a la persona responsable del modelo, al equipo de datos y a Operaciones/Inventario, que dependen de la predicción.

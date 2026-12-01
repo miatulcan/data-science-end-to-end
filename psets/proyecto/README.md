@@ -24,8 +24,10 @@ python servicio/exportar_modelo.py
 ```
 
 Si el modelo está en otro almacén local o servidor MLflow, define
-`MLFLOW_TRACKING_URI` y `MLFLOW_RUN_ID` antes de exportar. El servicio carga
-`servicio/modelo.joblib`; el archivo se regenera y no se sube a Git.
+`MLFLOW_TRACKING_URI` antes de exportar. El exportador carga el alias
+`pronostico-walmart@produccion` y guarda tanto el artefacto como su versión.
+El servicio carga `servicio/modelo.joblib` y
+`servicio/modelo_version.txt`; ambos se regeneran y no se suben a Git.
 
 Construye y levanta el contenedor desde `psets/proyecto/`:
 
@@ -45,5 +47,22 @@ curl -X POST http://localhost:8000/predecir \
 Respuesta del modelo final disponible:
 
 ```json
-{"unidades_estimadas": 0.0}
+{"unidades_estimadas": 0.0, "version_modelo": "1", "id_prediccion": "<id generado>"}
 ```
+
+### Versionado y monitoreo
+
+El modelo se registra como `pronostico-walmart`; los pasos para crear
+versiones, mover el alias `produccion` y exportar el número de versión están
+en [`docs/despliegue.md`](docs/despliegue.md). El contenedor necesita el
+artefacto y `modelo_version.txt`, pero no una conexión en vivo a MLflow.
+
+Las métricas de sistema están disponibles en `/metricas`, y el registro JSONL
+y el cálculo por semana/versión se describen en
+[`docs/monitoreo.md`](docs/monitoreo.md).
+
+La ruta `/deriva` compara las últimas 300 solicitudes con la referencia de
+`monitoreo/referencia_deriva.json`. Para regenerar la referencia y ver la
+simulación didáctica, ejecuta `python -m monitoreo.simular_deriva` desde
+`psets/proyecto`; sus ventanas y etiquetas son sintéticas porque el conjunto
+de entrenamiento y las ventas de prueba no están en este repositorio.

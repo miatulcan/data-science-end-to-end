@@ -16,17 +16,17 @@ A partir de la lectura previa:
 
 **Según el artículo, ¿qué es la deriva de datos y qué es la deriva conceptual? Da un ejemplo de cada una.**
 
-_(tu respuesta)_
+La deriva de datos ocurre cuando cambia la distribución de las entradas, por ejemplo, cuando en los viajes de taxi aparecen muchos más trayectos al aeropuerto. La deriva conceptual ocurre cuando cambia la relación entre las entradas y lo que se quiere predecir, como cuando sube la tarifa por taxímetro aunque los viajes sean del mismo tipo.
 
 **¿Por qué el artículo dice que hay que monitorear las dos, y no solo el desempeño del modelo?**
 
-_(tu respuesta)_
+Un cambio en las entradas puede anticipar problemas, aunque no siempre aumente el error; y la relación entre entradas y resultado puede cambiar sin que se muevan las entradas. El PSI ayuda a detectar cambios de distribución, mientras que el MAE contra tarifas cobradas confirma si la calidad empeoró cuando llega la verdad.
 
 ## Pregunta de apertura
 
 Desde el 16 de noviembre, el modelo de la tarifa se equivoca casi cuatro veces más que en prueba. Los viajes que recibe son del mismo tipo que los de octubre: las mismas zonas, las mismas distancias, las mismas horas. ¿Qué cambió, entonces? ¿Lo hubieras detectado mirando solo los viajes que llegan?
 
-_(tu respuesta)_
+El cambio fue la tarifa cobrada por los viajes, no las características de esos viajes: es deriva conceptual. Mirar solo las entradas no lo habría revelado; habría que comparar las predicciones con las tarifas cobradas.
 
 ## Ejercicio 1: ¿deriva de datos o deriva conceptual?
 
@@ -36,27 +36,27 @@ Corre todas las celdas antes de tocar nada (**Run All**).
 
 **Respuesta 1 (TODO 1 y 2):** antes de medir las semanas normales, ¿qué PSI esperas para una semana en la que nada cambió? Después de medirlas: ¿cuál fue el máximo en 200 semanas?
 
-_(tu respuesta)_
+Esperaba un PSI cercano a cero, pero no exactamente cero, porque una muestra de 300 viajes varía por azar. En las 200 semanas normales, el PSI máximo fue `0.1214` para distancia y `0.1091` para zona de origen.
 
 **Respuesta 2 (TODO 3 y 4):** antes de correr, ¿qué esperas que pase con el PSI y con el MAE en la semana de feriado? ¿Y en la semana del aumento?
 
-_(tu respuesta)_
+Esperaba que el feriado cambiara las features de aeropuerto y elevara el PSI; el MAE podía subir o bajar según si esos viajes eran más fáciles de predecir. Para el aumento de tarifa esperaba un MAE mayor, pero PSI parecido al normal, porque los viajes no cambiaban.
 
 **Respuesta 3 (Paso 4):** en la semana de feriado con peso 8, el PSI es más de diez veces el de una semana normal. ¿Empeoró el modelo? ¿Por qué?
 
-_(tu respuesta)_
+No. Con peso 8, el PSI subió a `0.5422` en distancia y `0.4193` en zona, pero el MAE fue `0.9440`, menor que el promedio normal `1.1639`. En esta simulación, más viajes de tarifa fija al aeropuerto hicieron el conjunto más fácil de predecir; el PSI detecta cambio en entradas, no demuestra deterioro.
 
 **Respuesta 4 (Paso 5):** ¿qué umbral de PSI elegirías para la alerta, y con qué dos números de la tabla lo justificas?
 
-_(tu respuesta)_
+Elegiría `0.15`: en la tabla produce `0%` de falsas alarmas en las 200 semanas normales y detecta `97.5%` de las 200 semanas de feriado con peso 4. Con `0.10` aparecen `4%` de falsas alarmas, y con `0.20` la detección baja a `71.5%`.
 
 **Lo que mostró la simulación:**
 
 | Escenario | PSI de distancia | PSI de zona | MAE |
 |---|---|---|---|
-| Semanas normales (máximo de 200) | _(…)_ | _(…)_ | _(…)_ |
-| Feriado, aeropuerto ×4 | _(…)_ | _(…)_ | _(…)_ |
-| Aumento de 20% | _(…)_ | _(…)_ | _(…)_ |
+| Semanas normales (máximo de 200) | 0.1214 | 0.1091 | 1.3164 |
+| Feriado, aeropuerto ×4 (promedio de 10) | 0.2211 | 0.1965 | 1.0441 |
+| Aumento de 20% (promedio de 10) | 0.0456 | 0.0426 | 4.0505 |
 
 ## Durante el ConcepTest
 
@@ -85,19 +85,19 @@ python simular_semanas.py
 
 **Respuesta 1:** ¿qué dijo `/deriva` después de cada semana? ¿Alguna alerta te sorprendió, o te faltó?
 
-_(tu respuesta)_
+El servicio no alertó después de la semana normal (PSI `0.0534` en distancia y `0.0546` en zona), sí alertó tras el feriado (`0.2580` y `0.2211`) y no alertó tras el aumento (`0.0578` y `0.0477`). No me sorprendió que no detectara el aumento: los viajes se parecían a los de referencia, aunque cambiara la tarifa cobrada.
 
 **Respuesta 2:** la alerta del monitor no dijo nada en la semana del aumento, que es la que más empeora el modelo. ¿Qué alerta de la sesión pasada sí la habría visto, y por qué tarda más?
 
-_(tu respuesta)_
+La alerta de MAE de la sesión pasada habría detectado el empeoramiento, porque el error observado subió a más de cuatro veces la referencia en las semanas finales. Tarda más porque necesita esperar a que se cobre la tarifa y asociarla con la predicción; el PSI se calcula al recibir los viajes.
 
 **Respuesta 3:** escribe la regla que usaría el equipo para decidir, con las dos alertas (la de deriva de este ejercicio y la del MAE de la sesión pasada), si lo que pasa es deriva de datos, deriva conceptual o nada. ¿Qué haría en cada caso?
 
-_(tu respuesta)_
+Si el PSI alerta y el MAE aún no cambia, lo trataría como deriva de datos: investigaría la fuente y el cambio de mezcla, sin reentrenar automáticamente. Si el MAE empeora sin PSI, sospecharía deriva conceptual y revisaría la relación entre las features y la tarifa. Si ambos alertan, validaría los datos y el modelo antes de cambiarlo; si ninguno alerta, seguiría monitoreando.
 
 **Si terminas antes:** el monitor mira solo dos features. Inventa una semana con deriva de datos que este monitor no vería. ¿Empeoraría el modelo?
 
-_(tu respuesta)_
+El monitor solo mira distancia y zona de origen. Una semana podría mantenerlas parecidas, pero cambiar mucho el número de pasajeros o las zonas de destino; esas features sí las usa el modelo. El PSI de este monitor no lo detectaría y el error podría empeorar, aunque habría que comprobarlo con las tarifas cobradas.
 
 ## Ejercicio 3: la deriva de tu proyecto
 
@@ -121,11 +121,11 @@ Agrega la sección **Deriva**: la tabla de la simulación, el umbral elegido y p
 
 **En tu proyecto, ¿qué deriva de datos es la más probable, y empeoraría tu modelo? ¿Y qué deriva conceptual?**
 
-_(tu respuesta)_
+En Walmart, una deriva de datos probable sería una mezcla distinta de tiendas y categorías, o más combinaciones tienda-categoría nuevas; el codificador puede ignorar las categorías desconocidas y el pronóstico podría perder precisión. Una deriva conceptual sería que promociones, disponibilidad o preferencias cambien las ventas para la misma fecha, tienda y categoría. No encontré el conjunto original de entrenamiento ni ventas de prueba: la simulación del proyecto es sintética y sirve para ilustrar el monitor, no para afirmar que ese deterioro ocurrió en Walmart.
 
 **Si tu alerta de deriva se enciende y tu métrica de desempeño no cambia, ¿qué haces?**
 
-_(tu respuesta)_
+Investigo si cambió el proceso de datos, la mezcla de productos o el calendario y verifico la señal en ventanas posteriores. No cambio el modelo solo por el PSI; espero ventas reales y reviso el MAE antes de decidir si corresponde reentrenar o actualizar la referencia.
 
 ## Antes de la próxima sesión
 
@@ -133,4 +133,4 @@ _(tu respuesta)_
 
 En las últimas cuatro sesiones construiste un servicio, un registro, métricas y alertas, con PSI, MAE, p95 y recall. ¿Qué cambia entre explicarle tu proyecto a otro científico de datos y a quien paga la factura? Escribe la primera oración que le dirías a cada uno.
 
-_(tu respuesta)_
+Al equipo de datos: «La referencia de MAE del modelo Walmart es `1.3956`, pero aún debemos calibrar el PSI con ventanas reales porque no está disponible el conjunto de entrenamiento». A quien paga: «El pronóstico puede ayudar a planificar unidades por tienda y categoría, pero antes de confiarle decisiones de inventario necesitamos validarlo con ventas reales».
