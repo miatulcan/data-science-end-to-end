@@ -155,7 +155,7 @@ def predecir(entrada: EntradaPrediccion) -> dict[str, float | str]:
     unidades = float(modelo.predict(datos)[0])
     if monitor_deriva is not None:
         monitor_deriva.registrar(
-            float(datos.iloc[0]["D_NUM"]),
+            float(entrada.fecha.weekday()),
             str(datos.iloc[0]["tienda_categoria"]),
         )
     salida = {"unidades_estimadas": round(unidades, 2)}

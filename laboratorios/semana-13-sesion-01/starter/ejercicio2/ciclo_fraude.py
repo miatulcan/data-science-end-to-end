@@ -13,7 +13,9 @@ digan OK.
 """
 
 import logging
+import os
 
+os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
 import mlflow
 import mlflow.sklearn
 import pandas as pd
@@ -63,11 +65,17 @@ def registrar(modelo, nombre_corrida, metricas):
     como version nueva de NOMBRE, y devuelve el numero de version."""
     with mlflow.start_run(run_name=nombre_corrida):
         mlflow.log_metrics(metricas)
-        informacion_modelo = mlflow.sklearn.log_model(
-            modelo,
-            artifact_path="modelo",
-            registered_model_name=NOMBRE,
-        )
+        opciones = {"registered_model_name": NOMBRE}
+        if int(mlflow.__version__.split(".")[0]) >= 3:
+            tipos_confiables = ["numpy.dtype"]
+            if isinstance(modelo, Pipeline) and isinstance(
+                modelo.named_steps["modelo"], GradientBoostingClassifier
+            ):
+                tipos_confiables.append("sklearn.tree._tree.Tree")
+            opciones.update(name="modelo", skops_trusted_types=tipos_confiables)
+        else:
+            opciones["artifact_path"] = "modelo"
+        informacion_modelo = mlflow.sklearn.log_model(modelo, **opciones)
     return int(informacion_modelo.registered_model_version)
 
 

@@ -1,0 +1,41 @@
+{
+  "fuente": "ventas históricas agregadas; validación 2014-10-18 a 2015-08-04; prueba 2015-08-05 a 2016-05-22",
+  "ventanas_normales": 200,
+  "umbral": 0.1188,
+  "tasa_alerta_normal_validacion": 0.0,
+  "escenarios": [
+    {
+      "escenario": "normal",
+      "casos": 300,
+      "psi": {
+        "dia_semana": 0.1188,
+        "tienda_categoria": 0.0
+      },
+      "mae": 284.0232,
+      "alerta": false,
+      "verdad_modificada": false
+    },
+    {
+      "escenario": "mezcla solo FOODS",
+      "casos": 300,
+      "psi": {
+        "dia_semana": 0.0255,
+        "tienda_categoria": 4.6082
+      },
+      "mae": 515.7212,
+      "alerta": true,
+      "verdad_modificada": false
+    },
+    {
+      "escenario": "demanda +800 con entradas iguales",
+      "casos": 300,
+      "psi": {
+        "dia_semana": 0.1188,
+        "tienda_categoria": 0.0
+      },
+      "mae": 702.3713,
+      "alerta": false,
+      "verdad_modificada": true
+    }
+  ]
+}

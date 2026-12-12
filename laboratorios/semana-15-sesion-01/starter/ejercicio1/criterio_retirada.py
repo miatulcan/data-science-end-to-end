@@ -47,19 +47,19 @@ def resumen_semanal(viajes):
 def con_ajuste(resumen):
     """Agrega a una copia la columna booleana "ajustar"."""
     resumen = resumen.copy()
-    # TODO 1: ajustar es True en las semanas cuyo MAE supera UMBRAL_AJUSTE.
-    resumen["ajustar"] = False
+    # Ajustar cuando el MAE supera el umbral semanal.
+    resumen["ajustar"] = resumen["mae"] > UMBRAL_AJUSTE
     return resumen
 
 
 def con_retiro(resumen):
     """Agrega a una copia la columna booleana "retirar"."""
     resumen = resumen.copy()
-    # TODO 2: retirar es True cuando pagan_20_mas estuvo en UMBRAL_DANO o mas
+    # Retirar cuando pagan_20_mas estuvo en UMBRAL_DANO o mas
     # durante SEMANAS_SEGUIDAS semanas seguidas, contando la actual: el
     # minimo de esas semanas (.rolling(SEMANAS_SEGUIDAS).min()) es mayor o
     # igual al umbral solo si todas lo son.
-    resumen["retirar"] = resumen["pagan_20_mas"] >= UMBRAL_DANO
+    resumen["retirar"] = resumen["pagan_20_mas"].rolling(SEMANAS_SEGUIDAS).min() >= UMBRAL_DANO
     return resumen
 
 
@@ -75,18 +75,22 @@ def zonas_a_revisar(viajes):
         pagan_20_mas=("pagan_20_mas", "mean"),
     ).round(3)
     print(f"Antes del {INICIO_CAMBIO}, pagan mas de 20% sobre lo estimado: {total:.3f} del total")
-    # TODO 3: deja solo las zonas con al menos MINIMO_GRUPO viajes y con
+    # Dejar solo las zonas con al menos MINIMO_GRUPO viajes y con
     # pagan_20_mas mayor que VECES_GRUPO * total.
-    return por_zona
+    return por_zona[(por_zona["viajes"] >= MINIMO_GRUPO) &
+                    (por_zona["pagan_20_mas"] > VECES_GRUPO * total)]
 
 
 def con_decision(resumen):
     """Agrega a una copia la columna "decision": "retirar", "ajustar" o
     "mantener"."""
     resumen = resumen.copy()
-    # TODO 4: retirar pesa mas que ajustar; si no hay ninguna de las dos,
+    # Retirar pesa mas que ajustar; si no hay ninguna de las dos,
     # mantener. Dos np.where, uno dentro del otro.
-    resumen["decision"] = "mantener"
+    resumen["decision"] = np.where(
+        resumen["retirar"], "retirar",
+        np.where(resumen["ajustar"], "ajustar", "mantener"),
+    )
     return resumen
 
 

@@ -114,11 +114,11 @@ Puedes armar las dos diapositivas en lo que prefieras (Google Slides, PowerPoint
 
 **¿Qué número de tu proyecto usaste en la versión ejecutiva que no aparece en la técnica? ¿De dónde salió?**
 
-La diapositiva ejecutiva usa un costo estimado de `$2.55 por fila`, expresado en dólares en vez del MAE técnico. Sale de la validación temporal de la Semana 11, suponiendo `$2` por cada unidad subestimada y `$0.50` por unidad sobreestimada. Son costos ilustrativos, no gastos observados ni una promesa de ahorro.
+La diapositiva ejecutiva usa **$306 por categoría y día evaluado** para Ridge, frente a **$1,626** de la mediana, en los 8 760 casos del período de prueba histórico. Para traducir el error a una unidad de decisión apliqué los supuestos de $2 por unidad subestimada y $0.50 por unidad sobreestimada. Son costos ilustrativos; no son gastos observados ni una promesa de ahorro.
 
 **¿Qué limitación dejaste en las dos versiones, y cómo la dijiste en cada una?**
 
-En ambas versiones dejé claro que no está disponible el conjunto original de entrenamiento ni la verdad de ventas para reproducir la validación o confirmar el desempeño actual. La técnica lo detalla como limitación de datos y de reproducibilidad; la ejecutiva lo expresa como que todavía no se puede estimar el ahorro ni recomendar automatizar decisiones de inventario.
+Ambas versiones aclaran que los resultados provienen de un **backtest histórico**, sin tráfico ni ventas observadas del servicio en producción. La técnica describe el corte temporal, el tamaño de prueba y las métricas; la ejecutiva advierte que el costo es hipotético y propone un piloto supervisado, no compras automáticas.
 
 ## Antes de la próxima sesión
 
@@ -126,4 +126,4 @@ En ambas versiones dejé claro que no está disponible el conjunto original de e
 
 Hoy escribiste "qué no hace el modelo" en una diapositiva. Ahora imagina que sí lo hace mal: ¿bajo qué condición apagarías el modelo de tu proyecto, y quién tendría que enterarse?
 
-Apagaría la recomendación automática si el MAE superara `2.0934` (1.5 veces la referencia `1.3956`) durante dos semanas maduras seguidas, o de inmediato ante errores de datos que hagan inseguro el pronóstico. Volvería a la planificación manual mientras se investiga y valida una alternativa. Avisaría a la persona responsable del modelo, al equipo de datos y a Operaciones/Inventario, que dependen de la predicción.
+Apagaría la recomendación automática si el MAE por fecha, tienda y categoría superara **473.2229** (1.5 veces el MAE de prueba 315.4819) durante dos semanas con ventas cerradas seguidas, o de inmediato ante errores de datos que hagan inseguro el pronóstico. Volvería a la planificación manual mientras se investiga. Avisaría a la persona responsable del modelo, al equipo de datos y a Operaciones/Inventario. En el backtest solo una semana superó ese umbral, sin repetición consecutiva; esto no equivale a monitoreo de producción.

@@ -1,65 +1,35 @@
-# Despliegue del pronóstico de ventas
+# Despliegue y registro del pronóstico Walmart
 
-## Patrón elegido
+## Unidad y datos
 
-Elijo predicción por lotes. La predicción ayuda al equipo de inventario a
-planificar las cantidades que solicitará para cada tienda y categoría en los
-días siguientes. El equipo puede esperar hasta una noche para recibir el
-pronóstico de la siguiente jornada, así que la latencia objetivo es de menos
-de 24 horas.
+Cada predicción corresponde a una **fecha, tienda y categoría**; el objetivo es la suma de `UNITS` de todos los productos de esa combinación. `data/processed/obt_sales.csv` contiene filas por producto y no se puede unir directamente al registro del servicio. `python -m modelado.preparar_ventas`, desde `psets/proyecto/`, genera `data/processed/ventas_categoria_diaria.csv` con una sola fila por clave. Ambos CSV son locales y están excluidos de Git.
 
-## Casos que se predicen
+El trabajo de Semana 9/10 evaluó 20 000 productos tomados del primer bloque físico del origen. Su MAE de 1.3956 **no es comparable** con el servicio por categoría. La evaluación actual usa las 58 230 combinaciones diarias agregadas y fechas separadas: entrenamiento 2011-01-29 a 2014-10-17 (40 740 filas), validación 2014-10-18 a 2015-08-04 (8 730), prueba 2015-08-05 a 2016-05-22 (8 760). El conjunto de prueba se reservó hasta elegir el candidato con validación.
 
-Se predice una combinación de fecha, tienda y categoría. Las fechas futuras y
-las combinaciones habilitadas de tienda y categoría se conocen antes de
-ejecutar el lote. Por eso se pueden generar todas las predicciones juntas y
-guardarlas para que el equipo las consulte después.
+| Candidato | MAE validación (unidades por categoría/día) | MAE prueba |
+|---|---:|---:|
+| Mediana constante | 786.4538 | 881.5363 |
+| Ridge, alpha 10 | **280.5868** | **315.4819** |
 
-## Datos disponibles
+Los resultados reproducibles están en `modelado/evaluacion_temporal.json`. Se elige Ridge por el menor MAE de validación; el MAE de prueba 315.4819 es la referencia de monitoreo para esta unidad. No se afirma que estos datos históricos sean ventas de producción de 2026.
 
-Las variables usadas por el pipeline son el año, el número de día del año,
-la combinación de tienda y categoría, y las características de calendario.
-La fecha futura, la tienda y la categoría están disponibles antes de hacer el
-pronóstico. No uso `SELL_PRICE` ni `precio_no_disponible` porque no está
-confirmado que se conozcan antes de la fecha pronosticada.
+## Patrón y versión
 
-## Qué se pierde al descartar el patrón online
+El uso de negocio es un lote diario para planificación de inventario; los casos futuros se conocen antes de ejecutarlo. La API `/predecir` muestra el mismo artefacto y permite instrumentar el servicio en los laboratorios. Una ejecución del lote puede usar el pipeline exportado y conservar `DATE`, `STORE_ID`, `CAT_ID`, predicción y versión para evaluar después.
 
-El equipo no recibe una predicción inmediata para una combinación nueva que
-aparezca después de generar el lote. Tendría que esperar al siguiente lote o
-solicitar una ejecución extraordinaria. Para la planificación diaria, esa
-espera es aceptable y evita mantener un servicio de predicción en línea.
+MLflow registra el modelo como `pronostico-walmart`. En el almacén local `.mlflow/tracking` se registraron dos versiones: **1 = mediana** y **2 = Ridge**. El alias `produccion` apunta a la versión **2**. Cada corrida conserva candidato, unidad y ambos MAE; `promover.py` guarda la decisión en el alias y en la etiqueta `decision_produccion`.
 
-## Versionado y registro
-
-El modelo se registra en MLflow con el nombre `pronostico-walmart`. La corrida
-final disponible usa la línea base de mediana y tiene MAE de prueba `1.3956`.
-El conjunto de entrenamiento original no está en `psets/proyecto/`, así que
-`servicio/registrar_modelo.py` registra nuevas versiones del artefacto existente
-y conserva el MAE conocido; no afirma reentrenar ni comparar hiperparámetros.
-
-Desde `psets/proyecto/`, apunta MLflow al almacén local y registra dos
-versiones independientes del artefacto disponible:
+Para reproducir desde `psets/proyecto/` con las dependencias instaladas:
 
 ```bash
-cd psets/proyecto
-export MLFLOW_TRACKING_URI="file://$(realpath ../../.mlflow/tracking)"
-python -m servicio.registrar_modelo
-python -m servicio.registrar_modelo
-python -m servicio.promover <version_elegida>
+python -m modelado.preparar_ventas
+python -m modelado.evaluar_modelos
+python -m servicio.registrar_modelo mediana
+python -m servicio.registrar_modelo ridge_10
+python -m servicio.promover <version_de_ridge>
 python -m servicio.exportar_modelo
 ```
 
-Los números reales de versión los asigna MLflow y pueden no ser `1` y `2` si
-el registro ya tenía versiones. El criterio acordado es revisar el MAE en una
-validación comparable y promover solo una versión que no empeore el MAE
-aprobado; la decisión la toma la persona responsable del modelo junto con el
-equipo de inventario. La corrida y su métrica quedan en MLflow, y el alias
-`produccion` identifica la decisión vigente. En este checkout, las dos
-versiones se crearon desde el mismo artefacto y ambas registran MAE `1.3956`;
-no se usaron para afirmar una mejora entre hiperparámetros.
+MLflow crea un número nuevo cada vez que se registra un candidato; consulta los resultados antes de promover. El almacén local y `servicio/modelo.joblib` se regeneran y no se suben a Git. El exportador copia el modelo del alias y su número a `servicio/modelo_version.txt`; la imagen del servicio incluye ambos, así que no necesita conectarse a MLflow para predecir. `/salud`, `/predecir` y el JSONL identifican la versión usada.
 
-Para revertir, mueve el alias a la versión anterior y vuelve a ejecutar
-`python -m servicio.exportar_modelo`; el exportador guarda el artefacto y su
-número en `servicio/modelo.joblib` y `servicio/modelo_version.txt`. La imagen
-incluye ambos, por lo que no necesita conectarse a MLflow al atender peticiones.
+Una versión nueva solo se promueve tras comparar su MAE en el **mismo objetivo, unidad y corte temporal**, revisar los grupos afectados y obtener aprobación de la persona responsable del modelo y de Operaciones/Inventario. Para revertir, mover `produccion` a la versión anterior, volver a exportar y desplegar la nueva imagen. Como la mediana tiene peor MAE, no se la presenta como mejora: el proceso manual de planificación es la alternativa segura si la versión 2 debe retirarse.

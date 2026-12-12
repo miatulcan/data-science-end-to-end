@@ -16,17 +16,17 @@ A partir de la lectura previa:
 
 **¿En qué fases divide el artículo la vida de un modelo? ¿Qué dice sobre cuándo hay que retirarlo y qué hay que hacer al retirarlo?**
 
-_(tu respuesta)_
+El artículo distingue cinco fases: desarrollo y entrenamiento; evaluación y pruebas; despliegue y monitoreo; mantenimiento y mejora continua; y retirada. Propone retirar un modelo cuando queda obsoleto o incumple requisitos, documentar el motivo, planificar su salida de operación, tratar los datos y registros según la política de conservación y dejar evidencia para auditoría. No da un umbral operativo universal: ese criterio debe fijarse para cada uso.
 
 **El artículo dice que un modelo se retira cuando queda obsoleto o deja de cumplir una norma. ¿Alcanza eso para decidir, un lunes cualquiera, si el modelo de tu proyecto se apaga?**
 
-_(tu respuesta)_
+No. Para el pronóstico de Walmart necesito señales observables, un umbral, un período de evaluación y una respuesta predefinida. Revisaría el MAE semanal de unidades por fecha, tienda y categoría, y retiraría la recomendación automática si supera 473.2229 durante dos semanas con ventas cerradas; un fallo de datos que haga insegura la predicción justificaría detenerla de inmediato. También debo saber quién autoriza el cambio y qué proceso sustituye al modelo. El backtest histórico ya permite probar el criterio, pero todavía no hay mediciones de producción para declarar un incidente real.
 
 ## Pregunta de apertura
 
 La sesión pasada te pregunté bajo qué condición apagarías el modelo de tu proyecto, y quién tendría que enterarse. Escribe tu respuesta de entonces, o la de hoy si cambió.
 
-_(tu respuesta)_
+Apagaría la recomendación automática si el MAE por fecha, tienda y categoría superara 473.2229 (1.5 veces la referencia de prueba 315.4819) durante dos semanas maduras seguidas, o de inmediato ante errores de datos que vuelvan inseguro el pronóstico. Volvería a la planificación manual mientras se investiga y valida una alternativa. Avisaría a la persona responsable del modelo, al equipo de datos y a Operaciones/Inventario, que usan la predicción.
 
 ## Ejercicio 1: el criterio de la tarifa, en código
 
@@ -38,15 +38,15 @@ python criterio_retirada.py
 
 **Respuesta 1 (TODO 1 y 2):** el 47% de los pasajeros pagó más de 20% sobre lo estimado en la semana del 16 de noviembre. ¿Apagarías el modelo esa misma semana, o esperarías a la siguiente? ¿Qué pierdes en cada caso?
 
-_(tu respuesta)_
+Según el criterio escrito antes de observar noviembre, esa semana corresponde **ajustar**: el MAE fue 4.292, superior al umbral de 1.755, pero solo hubo una semana sobre el umbral de daño del 25%. Apagarlo de inmediato protegería a los pasajeros de otra semana de estimaciones engañosas, aunque renunciaría a la confirmación de que el problema persiste y al servicio del modelo mientras se investiga. Esperar la segunda semana evita una retirada por una anomalía aislada, pero expone a más pasajeros al daño; por eso comunicaría la incertidumbre, vigilaría a diario y prepararía el reemplazo. La semana del 23 confirma el daño (46.4%) y activa **retirar**.
 
 **Respuesta 2 (TODO 3):** antes del aumento del 16 de noviembre, el modelo parecía funcionar: solo 4.4% de los pasajeros pagaba más de 20% sobre lo estimado. ¿Crees que eso vale igual para todas las zonas de origen? ¿Cuál esperas que esté peor, y por qué?
 
-_(tu respuesta)_
+No. Al desagregar las 609 observaciones anteriores al 16, **Harlem** tiene la mayor proporción que cumple el mínimo de 30 viajes: 4 de 39 pasajeros, o 10.3%, pagaron más de 20% sobre lo estimado. Es más del doble del 4.4% total; el promedio oculta ese perjuicio concentrado. La muestra es pequeña, así que revisaría más semanas antes de atribuirle una causa o concluir que el problema es estable.
 
 **Respuesta 3 (TODO 4):** la tabla final dice `ajustar` en la semana del 16 y `retirar` en la del 23. ¿Qué tiene que pasar el día que el script dice `retirar`? ¿Qué ve el pasajero en la app a partir de ese momento?
 
-_(tu respuesta)_
+La persona responsable debe confirmar la alerta, desactivar esa versión para nuevas estimaciones, registrar la decisión y avisar a producto, operaciones y soporte. La app debe dejar de presentar como fiable una cifra producida por ese modelo: mostrar una tarifa calculada con una regla o versión alternativa validada, claramente identificada, o indicar que no hay estimación disponible antes de solicitar el viaje. Los cobros y viajes ya iniciados requieren tratamiento aparte; el script no efectúa por sí mismo el apagado ni cambia la app.
 
 ## Durante el ConcepTest
 
@@ -68,19 +68,19 @@ Solo o en pareja. Carpeta: [`starter/ejercicio2/`](./starter/ejercicio2/). Los p
 
 **Respuesta 1:** ¿qué decisión te dio la semana del 23 de noviembre? ¿Por qué el script no la juzga todavía, si su recall ya está calculado?
 
-_(tu respuesta)_
+Al 14 de diciembre la decisión visible es **esperar**. El recall provisional de esa semana es 0.394, pero los contracargos pueden confirmarse hasta 21 días después del domingo 29 de noviembre. La semana madura el 20 de diciembre; antes de esa fecha faltan fraudes por confirmar y tanto el recall como el costo pueden cambiar. No corresponde usar esos valores provisionales para una decisión definitiva.
 
 **Respuesta 2:** ¿qué origen de tarjeta te salió para revisar? Ponlo en la unidad de quien paga: de cada 100 compras legítimas de ese grupo, ¿a cuántas el sistema las manda a revisión? ¿Y en el total?
 
-_(tu respuesta)_
+Las tarjetas **extranjeras**: entre sus 244 pagos legítimos anteriores al cambio, aproximadamente 9.8 de cada 100 fueron enviados a revisión por error. En el total de pagos legítimos de ese período fueron aproximadamente 3.5 de cada 100. La tasa del grupo supera dos veces la total, aun cuando el desempeño agregado parezca aceptable.
 
 **Respuesta 3:** ese grupo aparece en las semanas en que el modelo funcionaba bien: el recall era 0.77 y 0.74. ¿Ajustar, retirar o seguir igual? ¿Quién tendría que decidirlo, y qué necesita saber?
 
-_(tu respuesta)_
+**Ajustar y revisar el proceso para tarjetas extranjeras**, sin esperar a que caiga el recall global. La tasa de falsas alarmas del grupo implica fricción y posibles rechazos injustificados para compradores legítimos; por sí sola no demuestra que retirar todo el detector sea la mejor opción. La persona responsable de fraude, junto con producto, atención al cliente y el equipo de datos, debería comparar el costo de esas revisiones con los fraudes evitados, el tamaño y estabilidad del grupo y las opciones de umbral o revisión humana. Si el perjuicio resulta inaceptable y no hay mitigación inmediata, suspendería la decisión automática para ese grupo.
 
 **Si terminas antes:** cambia `HOY` a `"2026-12-21"` y corre de nuevo. ¿Qué cambia en la semana del 23, y por qué una semana de espera cambió la decisión?
 
-_(tu respuesta)_
+Al simular el 21 de diciembre, la semana del 23 ya es madura: aparecen 82 fraudes confirmados, su recall queda en 0.402 y el costo sube de 1717 a 2056. Como supera 2 × 867 = 1734 por segunda semana consecutiva (la del 16 costó 2359), la decisión pasa de **esperar** a **retirar**. El tiempo no reparó el modelo; permitió confirmar contracargos que faltaban para juzgar el daño con datos completos.
 
 ## Ejercicio 3: el criterio de retirada de tu proyecto
 
@@ -97,14 +97,12 @@ Usa tu proyecto en [`psets/proyecto/`](../../psets/README.md). Esta vez no hay p
 
 **¿Qué condición de tu criterio se hubiera cumplido ya, con los datos de tu monitoreo de las Semanas 13 y 14?**
 
-_(tu respuesta)_
+En la semana iniciada el 21 de diciembre de 2015, el MAE general fue 478.8084 unidades en 210 casos, por encima del límite de 473.22285 que fijé para revisar. En FOODS, el MAE de esa semana fue 845.6776 en 70 casos, también por encima del límite de revisión de 769.5021. Las dos señales justifican investigar esa semana, pero no retirar el modelo: no hubo dos semanas maduras consecutivas que cumplieran la condición de retirada. Estos datos proceden de una evaluación retrospectiva, no de la operación actual. El criterio completo está en psets/proyecto/docs/criterio_retirada.md.
 
 **¿En qué grupo de tus datos el error del modelo perjudica más, y por qué ese y no otro?**
 
-_(tu respuesta)_
+El grupo que priorizaría es FOODS. Su MAE histórico fue 513.0014 unidades, frente a 271.6781 en HOBBIES y 161.7664 en HOUSEHOLD, con 2920 casos evaluados por categoría. Si se cuentan los errores de subestimación y se asigna cero a los demás casos, el promedio en FOODS es 256.71 unidades por caso. Un pronóstico bajo de alimentos puede llevar a planificar menos inventario y afectar a clientes que buscan esos productos. No tenemos datos de existencias ni de reclamos para afirmar que hayan ocurrido faltantes; por eso la medida es revisar este grupo primero y comprobar el efecto real.
 
 ## Antes de la próxima sesión
 
-**Sin lectura nueva.** La próxima sesión es el Laboratorio Integrador II, para cerrar el PSet 4. Revisa la tabla de entregables de [`psets/pset-04/README.md`](../../psets/pset-04/README.md) y anota qué pieza de tu proyecto falta o no corre todavía.
-
-_(tu respuesta)_
+**Sin lectura nueva.** La próxima sesión es el Laboratorio Integrador II: el recorrido de las Semanas 8 a 15 (warehouse en DuckDB, entrenamiento, registro, predicción por lotes, monitoreo y criterio de retirada) en un solo proyecto, sobre reservas de hotel. Llega con MLflow respondiendo en tu Codespace (`bash .devcontainer/mlflow-server.sh` desde la raíz si no responde). El PSet 4 vence ese día.

@@ -1,8 +1,11 @@
 """Pruebas de los resúmenes de monitoreo del pronóstico Walmart."""
 
 import pandas as pd
+import pytest
 
 from monitoreo.desempeno import (
+    mae_por_categoria,
+    mae_por_categoria_y_semana,
     mae_por_semana,
     metricas_tempranas,
     preparar_predicciones,
@@ -78,3 +81,20 @@ def test_mae_se_calcula_por_semana_y_version():
     resumen = mae_por_semana(predicciones, verdad)
     assert resumen.loc[(pd.Timestamp("2016-04-04").date(), "1"), "mae"] == 1.0
     assert resumen.loc[(pd.Timestamp("2016-04-04").date(), "2"), "mae"] == 3.0
+    grupos = mae_por_categoria(predicciones, verdad, minimo=1)
+    assert grupos.loc[("1", "FOODS"), "casos"] == 2
+    assert grupos.loc[("1", "FOODS"), "mae"] == 1.0
+    semanal = mae_por_categoria_y_semana(predicciones, verdad, minimo=1)
+    assert semanal.loc[(pd.Timestamp("2016-04-04").date(), "1", "FOODS"), "casos"] == 1
+    assert semanal.loc[(pd.Timestamp("2016-04-11").date(), "1", "FOODS"), "mae"] == 1.0
+    assert mae_por_categoria_y_semana(predicciones, verdad, minimo=2).empty
+
+
+def test_mae_rechaza_ventas_sin_agregar():
+    predicciones = crear_predicciones()
+    verdad = pd.DataFrame([
+        {"DATE": "2016-04-04", "STORE_ID": "CA_1", "CAT_ID": "FOODS", "UNITS": 1},
+        {"DATE": "2016-04-04", "STORE_ID": "CA_1", "CAT_ID": "FOODS", "UNITS": 2},
+    ])
+    with pytest.raises(pd.errors.MergeError):
+        mae_por_semana(predicciones, verdad)

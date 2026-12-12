@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import joblib
+os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
 import mlflow
 import mlflow.sklearn
 from mlflow import MlflowClient

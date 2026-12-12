@@ -1,0 +1,37 @@
+{
+  "unidad": "DATE, STORE_ID, CAT_ID; UNITS=sum(UNITS de productos)",
+  "origen": "data/processed/ventas_categoria_diaria.csv",
+  "filas": {
+    "entrenamiento": 40740,
+    "validacion": 8730,
+    "prueba": 8760
+  },
+  "fechas": {
+    "entrenamiento": [
+      "2011-01-29",
+      "2014-10-17"
+    ],
+    "validacion": [
+      "2014-10-18",
+      "2015-08-04"
+    ],
+    "prueba": [
+      "2015-08-05",
+      "2016-05-22"
+    ]
+  },
+  "resultados": [
+    {
+      "nombre": "mediana",
+      "mae_validacion": 786.4538,
+      "mae_prueba": 881.5363
+    },
+    {
+      "nombre": "ridge_10",
+      "mae_validacion": 280.5868,
+      "mae_prueba": 315.4819
+    }
+  ],
+  "elegido_por_validacion": "ridge_10",
+  "mae_referencia_prueba": 315.4819
+}

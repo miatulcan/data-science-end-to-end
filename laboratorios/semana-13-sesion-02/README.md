@@ -122,7 +122,7 @@ Una tabla con cada métrica que vigilas: si es de sistema o de modelo, de dónde
 
 **¿Cuánto tarda en llegar la verdad en tu proyecto, y qué métrica te avisa mientras tanto?**
 
-El proyecto no documenta cuánto tarda en estar disponible la verdad `UNITS`, así que no puedo dar un plazo exacto. Mientras se confirma, uso por semana y versión el porcentaje de combinaciones tienda-categoría nuevas y la distribución de pronósticos cero/negativos como señales tempranas. Alertan de cambios en entradas o salidas, pero no indican si el pronóstico fue correcto.
+No hay un plazo documentado para que `UNITS` se cierre en producción; por eso no doy una demora inventada. Para comprobar el código hice un backtest con 8 760 predicciones y ventas históricas agregadas, que produjo MAE por semana y versión; esto no representa tráfico de producción. Mientras llega la verdad, observo combinaciones nuevas, distribución de pronósticos cero/negativos y las métricas de sistema. Ninguna de esas señales demuestra si el pronóstico acertó.
 
 **¿Qué falla de tu modelo no vería ninguna de tus métricas de sistema?**
 

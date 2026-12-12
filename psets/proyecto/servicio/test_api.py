@@ -125,7 +125,7 @@ def test_metricas_separan_errores_de_validacion_y_servidor(cliente, monkeypatch)
 # Comprueba que dos entradas alejadas de la referencia encienden la alerta.
 def test_deriva_se_activa_con_ventana_alejada(cliente, monkeypatch):
     referencia = {
-        "D_NUM": {"cortes": [1000], "proporciones": [0.5, 0.5]},
+        "dia_semana": {"cortes": [3.5], "proporciones": [0.5, 0.5]},
         "tienda_categoria": {
             "categorias": ["CA_1__FOODS", "WI_2__HOUSEHOLD"],
             "proporciones": [0.5, 0.5],
@@ -145,6 +145,6 @@ def test_deriva_se_activa_con_ventana_alejada(cliente, monkeypatch):
 
     estado = cliente.get("/deriva").json()
     assert estado["observaciones"] == 2
-    assert estado["psi"]["D_NUM"] > 0.15
+    assert estado["psi"]["dia_semana"] > 0.15
     assert estado["psi"]["tienda_categoria"] > 0.15
     assert estado["alerta"] is True

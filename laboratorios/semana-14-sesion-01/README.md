@@ -121,7 +121,7 @@ Agrega la sección **Deriva**: la tabla de la simulación, el umbral elegido y p
 
 **En tu proyecto, ¿qué deriva de datos es la más probable, y empeoraría tu modelo? ¿Y qué deriva conceptual?**
 
-En Walmart, una deriva de datos probable sería una mezcla distinta de tiendas y categorías, o más combinaciones tienda-categoría nuevas; el codificador puede ignorar las categorías desconocidas y el pronóstico podría perder precisión. Una deriva conceptual sería que promociones, disponibilidad o preferencias cambien las ventas para la misma fecha, tienda y categoría. No encontré el conjunto original de entrenamiento ni ventas de prueba: la simulación del proyecto es sintética y sirve para ilustrar el monitor, no para afirmar que ese deterioro ocurrió en Walmart.
+En Walmart, una deriva de datos probable sería una mezcla distinta de tiendas y categorías. Con 300 casos reales de prueba seleccionados solo de FOODS, el PSI de tienda-categoría llegó a 4.6082 (umbral 0.1188) y el MAE fue 515.7212, frente a 284.0232 de una ventana normal consecutiva; la selección del escenario es artificial, pero las ventas son observadas. Una deriva conceptual sería un cambio de demanda para las mismas entradas: al sumar hipotéticamente 800 unidades a la verdad, el MAE subió a 702.3713 sin cambiar el PSI. Esa segunda cifra es simulada, no un hecho observado en Walmart.
 
 **Si tu alerta de deriva se enciende y tu métrica de desempeño no cambia, ¿qué haces?**
 
@@ -133,4 +133,4 @@ Investigo si cambió el proceso de datos, la mezcla de productos o el calendario
 
 En las últimas cuatro sesiones construiste un servicio, un registro, métricas y alertas, con PSI, MAE, p95 y recall. ¿Qué cambia entre explicarle tu proyecto a otro científico de datos y a quien paga la factura? Escribe la primera oración que le dirías a cada uno.
 
-Al equipo de datos: «La referencia de MAE del modelo Walmart es `1.3956`, pero aún debemos calibrar el PSI con ventanas reales porque no está disponible el conjunto de entrenamiento». A quien paga: «El pronóstico puede ayudar a planificar unidades por tienda y categoría, pero antes de confiarle decisiones de inventario necesitamos validarlo con ventas reales».
+Al equipo de datos: «En prueba histórica agregada por fecha, tienda y categoría, Ridge obtuvo MAE 315.4819; el PSI calibrado con 200 ventanas consecutivas de validación tiene umbral 0.1188 y debe verificarse con lotes operativos actuales». A quien paga: «La prueba histórica favorece el nuevo pronóstico para planificar inventario, pero necesitamos un piloto con ventas cerradas y revisión especial de alimentos antes de automatizar compras».

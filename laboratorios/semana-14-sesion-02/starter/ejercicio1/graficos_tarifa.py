@@ -31,8 +31,6 @@ resumen = viajes.groupby("semana").agg(
 ).round(3)
 print(resumen.to_string())
 
-# El grafico tecnico: el MAE por semana, separado por tipo de tarifa, con
-# el MAE de prueba como referencia.
 por_tipo = viajes.groupby(["semana", "es_tarifa_fija"])["error"].mean().unstack()
 por_tipo.columns = ["Taximetro", "Tarifa fija"]
 figura, eje = plt.subplots(figsize=(7, 4))
@@ -50,7 +48,6 @@ eje.set_ylabel("MAE (dólares)")
 figura.tight_layout()
 figura.savefig("grafico_tecnico.png", dpi=150)
 
-# El grafico ejecutivo: una sola serie, con el mensaje en el titulo.
 figura, eje = plt.subplots(figsize=(7, 4))
 colores = ["#4c78a8"] * len(resumen)
 colores[-2:] = ["#f58518", "#e45756"]
@@ -60,6 +57,7 @@ barras = eje.bar(
     color=colores,
 )
 eje.bar_label(barras, fmt="%.1f%%", padding=3)
+eje.set_ylim(0, 60)
 eje.set_title("Casi la mitad de los viajes superó la tarifa estimada")
 eje.set_xlabel("Semana de noviembre")
 eje.set_ylabel("Viajes que pagaron >20% extra (%)")

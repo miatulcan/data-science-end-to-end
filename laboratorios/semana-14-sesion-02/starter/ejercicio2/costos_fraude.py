@@ -53,7 +53,6 @@ def errores_por_semana(pagos):
 def costo_por_semana(errores):
     """Agrega a una copia las columnas "costo_fraude", "costo_revisiones" y
     "costo_total", en dolares."""
-    # TODO 2: cada columna es la cantidad por su costo; el total, la suma.
     costos = errores.copy()
     costos["costo_fraude"] = (
         costos["no_detectados"] * COSTO_FRAUDE_NO_DETECTADO
@@ -71,17 +70,12 @@ def costo_por_semana(errores):
 def costo_normal(costos):
     """El costo total promedio de las semanas antes del cambio (las dos
     primeras semanas de la tabla)."""
-    # TODO 3: el promedio de costo_total de las dos primeras filas.
     return float(costos["costo_total"].iloc[:2].mean())
 
 
 # Redacta el costo de la última semana madura comparado con una normal.
 def frase_ejecutiva(costos):
     """Una oracion para la gerencia sobre la ultima semana madura."""
-    # Arma la oracion: "La semana del <semana>, el fraude que no detectamos
-    # y las revisiones costaron <costo> dolares, <veces> veces una semana
-    # normal." con la ultima fila de costos, el costo redondeado sin
-    # decimales y las veces con un decimal.
     ultima_semana = costos.iloc[-1]
     nombre_semana = costos.index[-1]
     costo = round(float(ultima_semana["costo_total"]))
@@ -98,8 +92,6 @@ def costo_de_un_mes_asi(costos):
     """Lo que costaria un mes (4 semanas) como la ultima semana madura,
     menos lo que costaria un mes normal: lo que esta en juego si no se hace
     nada."""
-    # Cuatro veces la diferencia entre el costo total de la ultima semana y
-    # el costo normal, redondeado sin decimales.
     costo_incremental = 4 * (
         float(costos["costo_total"].iloc[-1]) - costo_normal(costos)
     )

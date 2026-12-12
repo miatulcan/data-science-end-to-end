@@ -100,6 +100,40 @@ def mae_por_semana(
     )
 
 
+def mae_por_categoria(
+    predicciones: pd.DataFrame, verdad: pd.DataFrame, minimo: int = 30
+) -> pd.DataFrame:
+    """MAE por categoría, con un mínimo explícito de observaciones evaluadas."""
+    columnas = CLAVES_UNION + ["UNITS"]
+    if not set(columnas).issubset(verdad.columns):
+        raise ValueError(f"La verdad requiere {columnas}")
+    datos_verdad = verdad[columnas].copy()
+    datos_verdad["DATE"] = pd.to_datetime(datos_verdad["DATE"]).dt.strftime("%Y-%m-%d")
+    unidos = predicciones.merge(datos_verdad, on=CLAVES_UNION, validate="many_to_one")
+    unidos["error_absoluto"] = (unidos["unidades_estimadas"] - unidos["UNITS"]).abs()
+    resumen = unidos.groupby(["version_modelo", "CAT_ID"]).agg(
+        casos=("error_absoluto", "size"), mae=("error_absoluto", "mean")
+    )
+    return resumen[resumen.casos >= minimo].assign(mae=lambda t: t.mae.round(4))
+
+
+def mae_por_categoria_y_semana(
+    predicciones: pd.DataFrame, verdad: pd.DataFrame, minimo: int = 30
+) -> pd.DataFrame:
+    """Calcula el MAE semanal por categoría cuando hay suficientes casos."""
+    columnas = CLAVES_UNION + ["UNITS"]
+    if not set(columnas).issubset(verdad.columns):
+        raise ValueError(f"La verdad requiere {columnas}")
+    datos_verdad = verdad[columnas].copy()
+    datos_verdad["DATE"] = pd.to_datetime(datos_verdad["DATE"]).dt.strftime("%Y-%m-%d")
+    unidos = predicciones.merge(datos_verdad, on=CLAVES_UNION, validate="many_to_one")
+    unidos["error_absoluto"] = (unidos["unidades_estimadas"] - unidos["UNITS"]).abs()
+    resumen = unidos.groupby(["semana", "version_modelo", "CAT_ID"]).agg(
+        casos=("error_absoluto", "size"), mae=("error_absoluto", "mean")
+    )
+    return resumen[resumen.casos >= minimo].assign(mae=lambda t: t.mae.round(4))
+
+
 # Lee el registro y muestra métricas tempranas y, opcionalmente, MAE observado.
 def main() -> None:
     analizador = argparse.ArgumentParser()
@@ -133,6 +167,10 @@ def main() -> None:
     verdad = pd.read_csv(argumentos.verdad)
     print("\nMAE por semana y versión:")
     print(mae_por_semana(predicciones, verdad).to_string())
+    print("\nMAE por categoría (mínimo 30 casos):")
+    print(mae_por_categoria(predicciones, verdad).to_string())
+    print("\nMAE por categoría y semana (mínimo 30 casos):")
+    print(mae_por_categoria_y_semana(predicciones, verdad).to_string())
 
 
 if __name__ == "__main__":

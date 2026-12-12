@@ -1,68 +1,40 @@
-# Proyecto Walmart
+# Proyecto Walmart: pronóstico por tienda y categoría
 
-## Servicio de predicción
+El objetivo es la suma diaria de `UNITS` por `DATE`, `STORE_ID` y `CAT_ID`. Las ventas de origen están a nivel de producto en `data/processed/obt_sales.csv` (archivo local excluido de Git). `modelado/preparar_ventas.py` las agrega a la unidad del servicio y `modelado/evaluar_modelos.py` separa entrenamiento, validación y prueba por fecha.
 
-El proyecto estima las unidades (`UNITS`) por fecha, tienda y categoría. La
-corrida MLflow disponible en este entorno usa el modelo final de línea base
-(`DummyRegressor` con mediana), con MAE de prueba 1.3956.
+La evaluación de 58 230 filas agregadas eligió Ridge (`alpha=10`) por su MAE de validación **280.5868** frente a **786.4538** de la mediana. En prueba reservada obtuvo MAE **315.4819** frente a **881.5363**. Estos valores están en `modelado/evaluacion_temporal.json`. El antiguo MAE 1.3956 se calculó por producto en una muestra temprana y no se usa como referencia de este servicio.
 
-### Cómo correr el servicio
+## Reproducir los entregables de semanas 13 y 14
 
-MLflow no necesita una cuenta si se usa su almacén local. En este checkout se
-guardó el artefacto de la corrida final disponible en el almacén local
-`.mlflow/tracking`, con ID
-`c01da7c8436b4202947cad369a7c3c64`. Es el mismo `Pipeline` recuperado del
-artefacto de la corrida original, re-registrado porque el registro original
-no tenía su base de seguimiento ni el metadato `MLmodel`.
-
-Desde la raíz del repositorio, exporta el modelo:
+Desde `psets/proyecto/`, con las dependencias del `requirements.txt` de la raíz del repositorio instaladas y `data/processed/obt_sales.csv` disponible localmente:
 
 ```bash
-cd psets/proyecto
-export MLFLOW_TRACKING_URI="file://$(realpath ../../.mlflow/tracking)"
-python servicio/exportar_modelo.py
+python -m modelado.preparar_ventas
+python -m modelado.evaluar_modelos
+python -m servicio.registrar_modelo mediana
+python -m servicio.registrar_modelo ridge_10
+python -m servicio.promover <version_de_ridge>
+python -m servicio.exportar_modelo
+python -m monitoreo.generar_backtest
+python -m monitoreo.desempeno --predicciones ../../data/processed/backtest_predicciones.jsonl --verdad ../../data/processed/ventas_categoria_diaria.csv
+python -m monitoreo.simular_deriva
 ```
 
-Si el modelo está en otro almacén local o servidor MLflow, define
-`MLFLOW_TRACKING_URI` antes de exportar. El exportador carga el alias
-`pronostico-walmart@produccion` y guarda tanto el artefacto como su versión.
-El servicio carga `servicio/modelo.joblib` y
-`servicio/modelo_version.txt`; ambos se regeneran y no se suben a Git.
+El registro MLflow es local: `../../.mlflow/tracking` desde esta carpeta. En esta copia, la versión 1 es la mediana y la 2 es Ridge; el alias `produccion` apunta a la 2. Al repetir el registro, MLflow asigna números nuevos. `modelo.joblib`, `modelo_version.txt`, el almacén MLflow y los CSV/JSONL grandes son artefactos locales regenerables. La API carga la versión exportada; `/salud` y `/predecir` muestran el número, `/metricas` las latencias y errores, y `/deriva` el PSI.
 
-Construye y levanta el contenedor desde `psets/proyecto/`:
+Después de exportar el modelo, construye y ejecuta el servicio desde `psets/proyecto/`:
 
 ```bash
 docker build -f servicio/Dockerfile -t walmart-prediccion .
 docker run --rm -p 8000:8000 walmart-prediccion
 ```
 
-Ejemplo de petición:
+El contenedor lleva `modelo.joblib`, `modelo_version.txt` y la referencia de deriva; no necesita conectarse a MLflow para responder.
 
-```bash
-curl -X POST http://localhost:8000/predecir \
-  -H "Content-Type: application/json" \
-  -d '{"DATE":"2016-04-04","STORE_ID":"CA_1","CAT_ID":"FOODS"}'
-```
+El backtest usa ventas **históricas reales** de 2015-08-05 a 2016-05-22, pero no representa tráfico de producción. La simulación conceptual de deriva sí altera la verdad de forma hipotética y está marcada como tal. Hay explicaciones, métricas, umbrales y límites en [despliegue](docs/despliegue.md) y [monitoreo](docs/monitoreo.md).
 
-Respuesta del modelo final disponible:
+El criterio de revisión, ajuste y retirada para el ejercicio 3 de la Semana 15 está en docs/criterio_retirada.md.
 
-```json
-{"unidades_estimadas": 0.0, "version_modelo": "1", "id_prediccion": "<id generado>"}
-```
+Las pruebas del servicio y del cálculo de desempeño se ejecutan con `python -m pytest servicio/test_api.py monitoreo/test_desempeno.py modelado/test_pipeline_proyecto.py modelado/test_preparar_ventas.py`.
 
-### Versionado y monitoreo
-
-El modelo se registra como `pronostico-walmart`; los pasos para crear
-versiones, mover el alias `produccion` y exportar el número de versión están
-en [`docs/despliegue.md`](docs/despliegue.md). El contenedor necesita el
-artefacto y `modelo_version.txt`, pero no una conexión en vivo a MLflow.
-
-Las métricas de sistema están disponibles en `/metricas`, y el registro JSONL
-y el cálculo por semana/versión se describen en
-[`docs/monitoreo.md`](docs/monitoreo.md).
-
-La ruta `/deriva` compara las últimas 300 solicitudes con la referencia de
-`monitoreo/referencia_deriva.json`. Para regenerar la referencia y ver la
-simulación didáctica, ejecuta `python -m monitoreo.simular_deriva` desde
-`psets/proyecto`; sus ventanas y etiquetas son sintéticas porque el conjunto
-de entrenamiento y las ventas de prueba no están en este repositorio.
+Para regenerar las dos diapositivas de la Semana 14, instala `docs/requirements-pdf.txt` y ejecuta `python docs/generar_resultados.py` desde `psets/proyecto/`.

@@ -1,45 +1,56 @@
-"""Registra una versión nueva del artefacto final disponible para Walmart."""
+"""Registra una versión nueva de un candidato evaluado con corte temporal."""
 
+import argparse
 import os
 from pathlib import Path
 
+os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
 import mlflow
 import mlflow.sklearn
+from sklearn.dummy import DummyRegressor
+from sklearn.linear_model import Ridge
+from sklearn.metrics import mean_absolute_error
+from sklearn.pipeline import Pipeline
 
-RAIZ_REPOSITORIO = Path(__file__).resolve().parents[3]
-RUTA_TRACKING = (RAIZ_REPOSITORIO / ".mlflow" / "tracking").as_uri()
-ID_CORRIDA_ORIGEN = os.environ.get(
-    "MLFLOW_RUN_ID", "c01da7c8436b4202947cad369a7c3c64"
-)
+from modelado.evaluar_modelos import COLUMNAS, cargar, dividir
+from modelado.pipeline_proyecto import construir_preparacion
+
+
+RAIZ = Path(__file__).resolve().parents[3]
+TRACKING = (RAIZ / ".mlflow" / "tracking").as_uri()
 NOMBRE_MODELO = "pronostico-walmart"
-MAE_PRUEBA = float(os.environ.get("MAE_PRUEBA", "1.3956"))
 
 
-# Carga el pipeline existente y lo registra como una versión inmutable nueva.
-def registrar_modelo() -> str:
-    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", RUTA_TRACKING))
-    modelo = mlflow.sklearn.load_model(
-        f"runs:/{ID_CORRIDA_ORIGEN}/modelo"
-    )
-    mlflow.set_experiment("pronostico-walmart-versionado")
-    with mlflow.start_run(run_name="linea-base-mediana"):
-        mlflow.log_param("corrida_origen", ID_CORRIDA_ORIGEN)
-        mlflow.log_metric("mae_prueba", MAE_PRUEBA)
-        informacion_modelo = mlflow.sklearn.log_model(
-            modelo,
-            artifact_path="modelo",
-            registered_model_name=NOMBRE_MODELO,
-        )
-
-    version = informacion_modelo.registered_model_version
-    if version is None:
-        raise RuntimeError("MLflow no devolvió el número de la versión registrada.")
-    print(
-        f"Versión {version} de {NOMBRE_MODELO}: "
-        f"MAE de prueba {MAE_PRUEBA:.4f}"
-    )
-    return str(version)
+def registrar_modelo(nombre: str) -> str:
+    estimadores = {"mediana": DummyRegressor(strategy="median"), "ridge_10": Ridge(alpha=10.0)}
+    if nombre not in estimadores:
+        raise ValueError(f"Candidato no evaluado: {nombre}")
+    entrenamiento, validacion, prueba = dividir(cargar())
+    modelo = Pipeline([("preparar", construir_preparacion()), ("modelo", estimadores[nombre])])
+    modelo.fit(entrenamiento[COLUMNAS], entrenamiento.UNITS)
+    resultado = {
+        "mae_validacion": round(float(mean_absolute_error(validacion.UNITS, modelo.predict(validacion[COLUMNAS]))), 4),
+        "mae_prueba": round(float(mean_absolute_error(prueba.UNITS, modelo.predict(prueba[COLUMNAS]))), 4),
+    }
+    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", TRACKING))
+    mlflow.set_experiment("pronostico-walmart-temporal")
+    with mlflow.start_run(run_name=nombre):
+        mlflow.log_params({"candidato": nombre, "unidad": "fecha-tienda-categoria", "corte": "70/15/15 temporal"})
+        mlflow.log_metrics({"mae_validacion": resultado["mae_validacion"], "mae_prueba": resultado["mae_prueba"]})
+        opciones = {"registered_model_name": NOMBRE_MODELO}
+        if int(mlflow.__version__.split(".")[0]) >= 3:
+            opciones.update(name="modelo", skops_trusted_types=["numpy.dtype"])
+        else:
+            opciones["artifact_path"] = "modelo"
+        info = mlflow.sklearn.log_model(modelo, **opciones)
+    if info.registered_model_version is None:
+        raise RuntimeError("MLflow no devolvió versión")
+    version = str(info.registered_model_version)
+    print(f"{NOMBRE_MODELO} versión {version}: {nombre}, MAE validación {resultado['mae_validacion']}, prueba {resultado['mae_prueba']}")
+    return version
 
 
 if __name__ == "__main__":
-    registrar_modelo()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("nombre", choices=["mediana", "ridge_10"])
+    registrar_modelo(parser.parse_args().nombre)

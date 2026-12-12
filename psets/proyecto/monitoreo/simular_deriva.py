@@ -1,8 +1,8 @@
-"""Simula deriva para calibrar una referencia provisional del proyecto Walmart.
+"""Calibra la alerta con ventas reales y simula dos cambios controlados.
 
-El proyecto no conserva el conjunto de entrenamiento ni datos de ventas de
-prueba. Por eso las ventanas de este ejercicio son sintéticas y se generan
-con las estadísticas y categorías que quedaron dentro del pipeline guardado.
+La ventana de deriva de datos usa solo ventas FOODS del período de prueba.
+La deriva conceptual conserva las entradas y suma 800 unidades a la verdad;
+ese último escenario es una intervención hipotética, no una venta observada.
 """
 
 import json
@@ -12,224 +12,101 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error
-from sklearn.pipeline import Pipeline
 
-from modelado.pipeline_proyecto import crear_features_prediccion
-from monitoreo.deriva import (
-    MonitorDeriva,
-    proporciones_categoricas,
-    proporciones_numericas,
-)
+from modelado.evaluar_modelos import COLUMNAS, MODELOS, cargar, dividir
+from monitoreo.deriva import MonitorDeriva, proporciones_categoricas, proporciones_numericas
 
-RAIZ_PROYECTO = Path(__file__).resolve().parents[1]
-RUTA_MODELO = RAIZ_PROYECTO / "servicio" / "modelo.joblib"
-RUTA_REFERENCIA = Path(__file__).resolve().parent / "referencia_deriva.json"
-FECHA_INICIAL_D_NUM = pd.Timestamp("2011-01-28")
-TAMANO_VENTANA = 300
-TAMANO_REFERENCIA = 6000
+
+CARPETA = Path(__file__).resolve().parent
+RUTA_REFERENCIA = CARPETA / "referencia_deriva.json"
+RUTA_RESULTADOS = CARPETA / "resultados_deriva.json"
+VENTANA = 300
 NUMERO_VENTANAS = 200
-MAE_REFERENCIA = 1.3956
+CORTES_DIA = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]
 
 
-# Genera entradas sintéticas con el centro y escala del pipeline entrenado.
-def crear_ventana_sintetica(
-    semilla: int,
-    categorias: list[str],
-    media_d_num: float,
-    escala_d_num: float,
-    cantidad: int = TAMANO_VENTANA,
-) -> pd.DataFrame:
-    generador = np.random.default_rng(semilla)
-    d_num = np.rint(
-        generador.normal(media_d_num, escala_d_num, size=cantidad)
-    ).astype(int)
-    d_num = np.maximum(d_num, 0)
-    combinaciones = generador.choice(categorias, size=cantidad, replace=True)
-    return pd.DataFrame(
-        {"D_NUM": d_num, "tienda_categoria": combinaciones}
-    )
+def entradas(tabla: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame({
+        "dia_semana": tabla.DATE.dt.dayofweek.astype(float),
+        "tienda_categoria": tabla.tienda_categoria,
+    })
 
 
-# Ajusta distribuciones de referencia a una muestra sintética de mayor tamaño.
-def crear_referencia(
-    datos: pd.DataFrame, categorias: list[str]
-) -> dict:
-    cortes = np.quantile(datos["D_NUM"], np.linspace(0, 1, 11))[1:-1]
+def referencia_de(entrenamiento: pd.DataFrame) -> dict:
+    actual = entradas(entrenamiento)
+    categorias = sorted(actual.tienda_categoria.unique().tolist())
     return {
-        "D_NUM": {
-            "cortes": [float(corte) for corte in cortes],
-            "proporciones": proporciones_numericas(
-                datos["D_NUM"].tolist(), cortes
-            ).tolist(),
+        "dia_semana": {
+            "cortes": CORTES_DIA,
+            "proporciones": proporciones_numericas(actual.dia_semana, CORTES_DIA).tolist(),
         },
         "tienda_categoria": {
             "categorias": categorias,
-            "proporciones": proporciones_categoricas(
-                datos["tienda_categoria"].tolist(), categorias
-            ).tolist(),
+            "proporciones": proporciones_categoricas(actual.tienda_categoria, categorias).tolist(),
         },
     }
 
 
-# Calcula el PSI de una ventana sin activar el monitor del servicio.
-def medir_ventana(datos: pd.DataFrame, referencia: dict, umbral: float) -> dict:
-    monitor = MonitorDeriva(
-        referencia, ventana=len(datos), umbral=umbral
-    )
-    for d_num, combinacion in datos[
-        ["D_NUM", "tienda_categoria"]
-    ].itertuples(index=False, name=None):
-        monitor.registrar(float(d_num), str(combinacion))
+def medir(tabla: pd.DataFrame, referencia: dict, umbral: float) -> dict:
+    monitor = MonitorDeriva(referencia, ventana=len(tabla), umbral=umbral)
+    for dia, combinacion in entradas(tabla).itertuples(index=False, name=None):
+        monitor.registrar(float(dia), str(combinacion))
     return monitor.estado()
 
 
-# Calcula MAE sintético con predicciones reales y un desplazamiento de verdad controlado.
-def calcular_mae_sintetico(
-    datos: pd.DataFrame, modelo: Pipeline, desplazamiento: float
-) -> float:
-    caracteristicas = []
-    for d_num, combinacion in datos[
-        ["D_NUM", "tienda_categoria"]
-    ].itertuples(index=False, name=None):
-        tienda, categoria = str(combinacion).split("__", maxsplit=1)
-        fecha = FECHA_INICIAL_D_NUM + pd.Timedelta(days=int(d_num))
-        caracteristicas.append(
-            crear_features_prediccion(fecha.date(), tienda, categoria)
-        )
-    entradas = pd.concat(caracteristicas, ignore_index=True)
-    predicciones = modelo.predict(entradas)
-    ventas_sinteticas = predicciones + desplazamiento
-    return float(mean_absolute_error(ventas_sinteticas, predicciones))
-
-
-# Calibra el umbral y escribe la tabla de escenarios y la referencia del servicio.
-def main() -> None:
-    modelo = joblib.load(RUTA_MODELO)
-    preparador = modelo.named_steps["preparar"]
-    escalador = preparador.named_transformers_["numericas"].named_steps[
-        "escalar"
-    ]
-    codificador = preparador.named_transformers_["categoricas"].named_steps[
-        "codificar"
-    ]
-    categorias = codificador.categories_[0].tolist()
-    media_d_num = float(escalador.mean_[1])
-    escala_d_num = float(escalador.scale_[1])
-
-    historial_sintetico = crear_ventana_sintetica(
-        14,
-        categorias,
-        media_d_num,
-        escala_d_num,
-        cantidad=TAMANO_REFERENCIA,
-    )
-    referencia = crear_referencia(historial_sintetico, categorias)
-    ventanas_normales = [
-        crear_ventana_sintetica(
-            semilla,
-            categorias,
-            media_d_num,
-            escala_d_num,
-        )
-        for semilla in range(NUMERO_VENTANAS)
-    ]
-    medidas_normales = [
-        medir_ventana(datos, referencia, umbral=0.0)
-        for datos in ventanas_normales
-    ]
-    psi_maximos_normales = [
-        max(medida["psi"].values()) for medida in medidas_normales
-    ]
-    umbral = round(
-        float(np.percentile(psi_maximos_normales, 95)), 4
-    )
-
-    ventanas_feriado = []
-    for semilla in range(NUMERO_VENTANAS):
-        datos = crear_ventana_sintetica(
-            1000 + semilla,
-            categorias,
-            media_d_num,
-            escala_d_num,
-        )
-        datos["D_NUM"] += 365
-        datos.loc[datos.index % 3 == 0, "tienda_categoria"] = (
-            "CA_99__NEW_CATEGORY"
-        )
-        ventanas_feriado.append(datos)
-    medidas_feriado = [
-        medir_ventana(datos, referencia, umbral)
-        for datos in ventanas_feriado
-    ]
-
-    ventana_normal = ventanas_normales[0]
-    ventana_datos = ventanas_feriado[0]
-    ventana_conceptual = ventana_normal.copy()
-    escenarios = [
-        (
-            "Normal",
-            ventana_normal,
-            MAE_REFERENCIA,
-        ),
-        (
-            "Deriva de datos",
-            ventana_datos,
-            MAE_REFERENCIA,
-        ),
-        (
-            "Deriva conceptual",
-            ventana_conceptual,
-            2.0,
-        ),
-    ]
-    filas = []
-    for nombre, datos, desplazamiento in escenarios:
-        medida = medir_ventana(datos, referencia, umbral)
-        filas.append(
-            {
-                "escenario": nombre,
-                "psi_D_NUM": medida["psi"]["D_NUM"],
-                "psi_tienda_categoria": medida["psi"]["tienda_categoria"],
-                "mae_sintetico": round(
-                    calcular_mae_sintetico(datos, modelo, desplazamiento), 4
-                ),
-                "alerta": medida["alerta"],
-            }
-        )
-
-    tasa_falsas_alarmas = float(
-        np.mean(np.array(psi_maximos_normales) > umbral)
-    )
-    tasa_deteccion = float(
-        np.mean(
-            [
-                max(medida["psi"].values()) > umbral
-                for medida in medidas_feriado
-            ]
-        )
-    )
-    referencia["ventana"] = TAMANO_VENTANA
-    referencia["umbral"] = umbral
-    referencia["calibracion_sintetica"] = {
-        "ventanas_normales": NUMERO_VENTANAS,
-        "percentil_95_psi_maximo_normal": umbral,
-        "tasa_falsas_alarmas_normal": round(tasa_falsas_alarmas, 4),
-        "tasa_deteccion_deriva_datos": round(tasa_deteccion, 4),
-        "advertencia": "Referencia sintética; no sustituye datos de entrenamiento.",
+def escenario(nombre: str, tabla: pd.DataFrame, modelo, referencia: dict, umbral: float,
+              desplazamiento: float = 0) -> dict:
+    estado = medir(tabla, referencia, umbral)
+    return {
+        "escenario": nombre,
+        "casos": len(tabla),
+        "psi": estado["psi"],
+        "mae": round(float(mean_absolute_error(
+            tabla.UNITS + desplazamiento, modelo.predict(tabla[COLUMNAS])
+        )), 4),
+        "alerta": estado["alerta"],
+        "verdad_modificada": bool(desplazamiento),
     }
-    RUTA_REFERENCIA.write_text(
-        json.dumps(referencia, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
 
-    print("Escenarios de deriva (entradas y etiquetas sintéticas):")
-    print(pd.DataFrame(filas).to_string(index=False))
-    print(
-        f"Umbral PSI: {umbral:.4f}; falsas alarmas normales: "
-        f"{tasa_falsas_alarmas:.1%}; detección de deriva de datos: "
-        f"{tasa_deteccion:.1%}"
+
+def main() -> dict:
+    entrenamiento, validacion, prueba = dividir(cargar())
+    modelo = joblib.load(MODELOS / "ridge_10.joblib")
+    referencia = referencia_de(entrenamiento)
+
+    rng = np.random.default_rng(42)
+    maximos = []
+    # El lote procesa las 30 combinaciones de un día antes de pasar al siguiente.
+    # Las ventanas normales empiezan en un límite diario, como en operación.
+    inicios = rng.choice(
+        np.arange(0, len(validacion) - VENTANA + 1, 30),
+        size=NUMERO_VENTANAS, replace=False,
     )
-    print(f"Referencia guardada en: {RUTA_REFERENCIA}")
+    for inicio in inicios:
+        muestra = validacion.iloc[inicio:inicio + VENTANA]
+        maximos.append(max(medir(muestra, referencia, 0)["psi"].values()))
+    umbral = round(float(np.percentile(maximos, 95)), 4)
+    referencia.update({"ventana": VENTANA, "umbral": umbral,
+                       "calibracion": "200 ventanas consecutivas de validación alineadas al lote diario; percentil 95 del PSI máximo"})
+
+    normal = prueba.iloc[300:300 + VENTANA]
+    alimentos = prueba[prueba.CAT_ID.eq("FOODS")].sample(VENTANA, random_state=17)
+    escenarios = [
+        escenario("normal", normal, modelo, referencia, umbral),
+        escenario("mezcla solo FOODS", alimentos, modelo, referencia, umbral),
+        escenario("demanda +800 con entradas iguales", normal, modelo, referencia, umbral, 800),
+    ]
+    resultados = {
+        "fuente": "ventas históricas agregadas; validación 2014-10-18 a 2015-08-04; prueba 2015-08-05 a 2016-05-22",
+        "ventanas_normales": NUMERO_VENTANAS,
+        "umbral": umbral,
+        "tasa_alerta_normal_validacion": round(float(np.mean(np.array(maximos) > umbral)), 4),
+        "escenarios": escenarios,
+    }
+    RUTA_REFERENCIA.write_text(json.dumps(referencia, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    RUTA_RESULTADOS.write_text(json.dumps(resultados, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps(resultados, indent=2, ensure_ascii=False))
+    return resultados
 
 
 if __name__ == "__main__":

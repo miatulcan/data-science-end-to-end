@@ -9,8 +9,10 @@ y su metrica: ninguna version reemplaza a otra.
 """
 
 import logging
+import os
 import sys
 
+os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
 import mlflow
 import mlflow.sklearn
 import pandas as pd
@@ -41,11 +43,14 @@ with mlflow.start_run(run_name=f"red-{neuronas}"):
     mlflow.log_param("neuronas", neuronas)
     mlflow.log_metric("mae", mae)
 
-    informacion_modelo = mlflow.sklearn.log_model(
-        modelo,
-        artifact_path="modelo",
-        registered_model_name=NOMBRE,
-    )
+    opciones = {"registered_model_name": NOMBRE}
+    if int(mlflow.__version__.split(".")[0]) >= 3:
+        opciones.update(name="modelo", skops_trusted_types=[
+            "numpy.dtype", "sklearn.neural_network._stochastic_optimizers.AdamOptimizer"
+        ])
+    else:
+        opciones["artifact_path"] = "modelo"
+    informacion_modelo = mlflow.sklearn.log_model(modelo, **opciones)
     version = informacion_modelo.registered_model_version
 
 print(f"Version {version} de {NOMBRE}: red de {neuronas} neuronas, MAE {mae:.4f}")

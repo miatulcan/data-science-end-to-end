@@ -119,7 +119,7 @@ Agrega la sección **Versionado y registro**: cómo se llama tu modelo en el reg
 
 **¿Con qué criterio decides que una versión nueva de tu modelo pasa a producción? ¿Quién lo decide en tu proyecto, y dónde queda registrada la decisión?**
 
-El modelo del proyecto se llama `pronostico-walmart`. En este almacén local, la versión 1 está en producción con MAE de prueba `1.3956`; la versión 2 también conserva ese MAE. La promoción debe aprobarse tras comparar el MAE en una validación comparable y no empeorar el valor aprobado. La decide la persona responsable del modelo con el equipo de inventario; la métrica queda en la corrida de MLflow, la decisión en la etiqueta de versión y el alias `produccion` señala la versión activa.
+El modelo del proyecto se llama `pronostico-walmart`. Tras agregar las ventas por fecha, tienda y categoría y separar fechas de entrenamiento, validación y prueba, registré en MLflow la versión 1 (mediana: MAE de validación 786.4538, prueba 881.5363) y la versión 2 (Ridge: 280.5868 y 315.4819). El alias `produccion` apunta a la versión 2 porque tuvo el menor error de validación. La persona responsable del modelo y Operaciones/Inventario deben aprobar una promoción usando la misma unidad y un corte temporal comparable; la corrida guarda las métricas, la etiqueta documenta la decisión y el alias señala la versión activa.
 
 **Si tu servicio corre en un contenedor sin acceso al servidor de MLflow, ¿cómo sabe qué versión está sirviendo?**
 

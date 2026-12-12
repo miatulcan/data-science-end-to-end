@@ -69,25 +69,25 @@ class MonitorDeriva:
         self.referencia = referencia
         self.ventana = ventana
         self.umbral = umbral
-        self.d_num: list[float] = []
+        self.dia_semana: list[float] = []
         self.tienda_categoria: list[str] = []
         self.bloqueo = threading.Lock()
 
     # Añade una predicción y conserva solo las observaciones más recientes.
-    def registrar(self, d_num: float, tienda_categoria: str) -> None:
+    def registrar(self, dia_semana: float, tienda_categoria: str) -> None:
         with self.bloqueo:
-            self.d_num.append(d_num)
+            self.dia_semana.append(dia_semana)
             self.tienda_categoria.append(tienda_categoria)
-            self.d_num = self.d_num[-self.ventana :]
+            self.dia_semana = self.dia_semana[-self.ventana :]
             self.tienda_categoria = self.tienda_categoria[-self.ventana :]
 
     # Calcula ambos PSI e informa si la ventana completa supera el umbral.
     def estado(self) -> dict:
         with self.bloqueo:
-            valores_d_num = list(self.d_num)
+            valores_dia_semana = list(self.dia_semana)
             valores_combinacion = list(self.tienda_categoria)
 
-        if not valores_d_num:
+        if not valores_dia_semana:
             return {
                 "observaciones": 0,
                 "psi": {},
@@ -95,14 +95,14 @@ class MonitorDeriva:
                 "umbral": self.umbral,
             }
 
-        referencia_d_num = self.referencia["D_NUM"]
+        referencia_dia_semana = self.referencia["dia_semana"]
         referencia_combinacion = self.referencia["tienda_categoria"]
         resultados = {
-            "D_NUM": round(
+            "dia_semana": round(
                 calcular_psi(
-                    referencia_d_num["proporciones"],
+                    referencia_dia_semana["proporciones"],
                     proporciones_numericas(
-                        valores_d_num, referencia_d_num["cortes"]
+                        valores_dia_semana, referencia_dia_semana["cortes"]
                     ),
                 ),
                 4,
@@ -118,11 +118,11 @@ class MonitorDeriva:
                 4,
             ),
         }
-        alerta = len(valores_d_num) == self.ventana and any(
+        alerta = len(valores_dia_semana) == self.ventana and any(
             valor > self.umbral for valor in resultados.values()
         )
         return {
-            "observaciones": len(valores_d_num),
+            "observaciones": len(valores_dia_semana),
             "psi": resultados,
             "alerta": alerta,
             "umbral": self.umbral,
